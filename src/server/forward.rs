@@ -643,7 +643,7 @@ impl Forward<'_> {
             ctx.unrenewed.insert(account);
             ctx.tried.insert(account);
             console_error!(
-                "[TeamClaude] Account \"{}\": token expired and not renewed; not sending it upstream",
+                "[TeamRouter] Account \"{}\": token expired and not renewed; not sending it upstream",
                 safe_line(&account.name(), 64)
             );
             if !ctx.is_pinned_to_one() && may_retry {
@@ -707,7 +707,7 @@ impl Forward<'_> {
             let at =
                 if account.borrow().upstream.is_some() { "on the account" } else { "at the top level of the config" };
             console_error!(
-                "[TeamClaude] {}: refusing message-thread continues (this upstream keeps no thread state; set \"messageThreads\": true {at} if it does)",
+                "[TeamRouter] {}: refusing message-thread continues (this upstream keeps no thread state; set \"messageThreads\": true {at} if it does)",
                 safe_line(&account.name(), 64)
             );
         }

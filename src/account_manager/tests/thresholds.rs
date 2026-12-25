@@ -76,7 +76,7 @@ fn a_table_keeps_what_is_in_range() {
     assert_eq!(lines.len(), 1);
     assert!(lines[0].contains("switchThreshold.unified7d") && lines[0].contains("switchThreshold.unified5h"));
     assert!(!lines[0].contains("unified7dFable"));
-    manager(json!([oauth("evil\n[TeamClaude] forged", json!({"switchThreshold": 98}))]));
+    manager(json!([oauth("evil\n[TeamRouter] forged", json!({"switchThreshold": 98}))]));
     assert!(printed.lines().len() == 2 && !printed.lines()[1].contains('\n'));
 }
 

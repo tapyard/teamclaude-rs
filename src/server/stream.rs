@@ -19,7 +19,7 @@ use crate::upstream_fetch::resolve_headers_timeout;
 pub const BODY_TIMEOUT: &str = "TEAMCLAUDE_BODY_TIMEOUT";
 const DEFAULT_BODY_IDLE_TIMEOUT_MS: f64 = 120_000.0;
 
-/// How long a body may be silent (`TEAMCLAUDE_UPSTREAM_BODY_TIMEOUT_MS`). The head's deadline ends with the head;
+/// How long a body may be silent (`TEAMROUTER_UPSTREAM_BODY_TIMEOUT_MS`). The head's deadline ends with the head;
 /// without this one a connection that dies in mid-stream would hang the read for ever.
 pub fn resolve_body_idle_timeout() -> f64 {
     let set = env_number("UPSTREAM_BODY_TIMEOUT_MS");
@@ -156,7 +156,7 @@ pub struct PeekBounds {
     pub hold_ms: f64,
 }
 
-/// `TEAMCLAUDE_STREAM_PEEK_BUDGET_BYTES` and `TEAMCLAUDE_STREAM_PEEK_HOLD_MS`, else the defaults.
+/// `TEAMROUTER_STREAM_PEEK_BUDGET_BYTES` and `TEAMROUTER_STREAM_PEEK_HOLD_MS`, else the defaults.
 pub fn resolve_stream_peek_bounds() -> PeekBounds {
     let or = |set: f64, default: f64| if set > 0.0 { set } else { default };
     PeekBounds {

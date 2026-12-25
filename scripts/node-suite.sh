@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The sample's own tests which run the whole program, with the Rust binary in the place of src/index.js.
 #
-#   scripts/node-suite.sh [binary] [test file…]      default: target/release/teamclaude, all such files
+#   scripts/node-suite.sh [binary] [test file…]      default: target/release/teamrouter, all such files
 #
 # In a copy of the sample (tmp/node-rust) src/index.js becomes three lines that execve the binary, so that the pid the
 # tests check stays the same. Cases that patch the Node process from inside (`--import`) cannot apply and are expected
@@ -9,15 +9,30 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd)")
-binary=$(realpath "${1:-target/release/teamclaude}"); shift || true
+binary=$(realpath "${1:-target/release/teamrouter}"); shift || true
 copy=$PWD/tmp/node-rust
 rm -rf "$copy" && mkdir -p tmp && cp -r "$main/tmp/node" "$copy"
 cat > "$copy/src/index.js" <<'JS'
 #!/usr/bin/env node
 process.emitWarning = () => {};
-process.execve(process.env.TC_RUST_BIN, ['teamclaude', ...process.argv.slice(2)], process.env);
+process.execve(process.env.TC_RUST_BIN, ["teamrouter", ...process.argv.slice(2)], process.env);
 JS
 cd "$copy"
+# The port has been called TeamRouter since 0.2.0. What the tests expect it to say is read under that name: by the rule of the
+# comparison (`renamedText` in compare/normalize.mjs) and, for a source file, the same in front of a quote or in a regular expression.
+# The sample's own modules, which some of these tests also call directly, get the same words. Variables, files and units keep the
+# sample's names, since the program has to know them; the routes too, which its own commands call by the old name.
+node --input-type=module - "$OLDPWD/compare/normalize.mjs" <<'JS'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+const { renamedText } = await import(process.argv[2]);
+// `aliasLine('bash', 'teamclaude')` is the sample's own function, given its name.
+const line = (l) => l.includes('aliasLine(') ? l : renamedText(l.replaceAll('TEAMCLAUDE_', '\0')).replaceAll('\0', 'TEAMCLAUDE_')
+  .replace(/(?<=['"`]|[\s(]\/\^?)teamclaude(?= [a-z<])/g, 'teamrouter')
+  .replace(/(?<=`)teamclaude\(\) \{/g, 'teamrouter() {');
+for (const dir of ['src', 'test', 'test-helpers']) for (const f of readdirSync(dir, { recursive: true }).filter((n) => n.endsWith('.js'))) {
+  writeFileSync(`${dir}/${f}`, readFileSync(`${dir}/${f}`, 'utf8').split('\n').map(line).join('\n'));
+}
+JS
 if [ $# -gt 0 ]; then files=("$@"); else
   mapfile -t files < <(grep -lE "spawn|execFile" test/*.js | xargs grep -lE "src/index\.js|spawnServer|spawn-server")
 fi

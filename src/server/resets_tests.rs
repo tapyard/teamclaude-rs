@@ -155,7 +155,7 @@ async fn a_redemption_spends_the_chosen_grant_once_unless_forced() {
     let expected = json!({"ok": true, "account": ALICE, "redeemed": true, "uncertain": false, "result": "reset",
         "resetsLeft": 0, "cleared": ["seven_day"], "message": message});
     assert_eq!((spent.status, spent.text()), (200, js::stringify(&expected)));
-    assert!(printed.lines().contains(&format!("[TeamClaude] {message}")));
+    assert!(printed.lines().contains(&format!("[TeamRouter] {message}")));
     let once = [(ALICE.to_string(), "g-weekly".to_string())];
     assert_eq!(*r.claims.borrow(), once);
     // What a caller that lost the answer would send again.

@@ -27,12 +27,13 @@ internal=(
     docs/brief.md
     'docs/parity*'
     docs/porting.md
+    docs/rename.md
     docs/pending
     scripts/parity.mjs
     tmp
 )
 # Their names, to point out what still mentions them.
-internal_names='AGENTS\.md|CLAUDE\.md|docs/brief\.md|brief\.md|porting\.md|parity\.(md|json|mjs)|parity-(exceptions|runs)|docs/pending'
+internal_names='AGENTS\.md|CLAUDE\.md|docs/brief\.md|brief\.md|porting\.md|docs/rename\.md|parity\.(md|json|mjs)|parity-(exceptions|runs)|docs/pending'
 
 usage() {
     cat >&2 <<'EOF'
@@ -82,7 +83,7 @@ package_field() {
 }
 name=$(package_field name)
 version=$(package_field version)
-[[ $name == teamclaude-rs ]] || die "the package of $commit_arg is '$name', not teamclaude-rs"
+[[ $name == teamrouter-rs ]] || die "the package of $commit_arg is '$name', not teamrouter-rs"
 [[ $tag == "v$version" ]] || die "$commit_arg has version $version, so the tag is v$version, not $tag"
 changelog=$(git show "$commit:CHANGELOG.md") || die "no CHANGELOG.md in $commit_arg"
 grep -qxF "## $version" <<<"$changelog" || die "CHANGELOG.md of $commit_arg has no section '## $version'"
@@ -112,7 +113,7 @@ if [[ -n $parent && ${SLICE_OVER_FOREIGN:-} != 1 ]]; then
         die "$remote/main ends in '$subject', which is not a release; the slice would undo it (see the top of this script)"
 fi
 
-tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/teamclaude-slice.XXXXXX")
+tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/teamrouter-slice.XXXXXX")
 trap 'rm -rf "$tmp_dir"' EXIT
 tree_dir=$tmp_dir/tree
 mkdir "$tree_dir"

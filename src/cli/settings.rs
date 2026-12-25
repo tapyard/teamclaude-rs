@@ -20,21 +20,21 @@ use crate::status_renderer::format_percent;
 use crate::warmup_schedule::format_warmup_schedule_confirmation;
 use crate::{console_error, console_log};
 
-const THRESHOLD_USAGE: &str = "Usage: teamclaude threshold                 (show the current thresholds)
-       teamclaude threshold <1-100>         (one number for every bucket)
-       teamclaude threshold <bucket>=<1-100> [...]
-       teamclaude threshold <bucket>=default (drop that bucket)
+const THRESHOLD_USAGE: &str = "Usage: teamrouter threshold                 (show the current thresholds)
+       teamrouter threshold <1-100>         (one number for every bucket)
+       teamrouter threshold <bucket>=<1-100> [...]
+       teamrouter threshold <bucket>=default (drop that bucket)
 
 The utilization at which rotation stops sending work to an account. Tenths of
 a percent are kept, as on the TUI settings screen. Changes apply to a running
 server immediately.";
 
-const DISTRIBUTE_USAGE: &str = "Usage: teamclaude distribute                    (show the current mode)
-       teamclaude distribute <on|off|adaptive|load>
-       teamclaude distribute adaptive --scoring <burndown|pressure>";
+const DISTRIBUTE_USAGE: &str = "Usage: teamrouter distribute                    (show the current mode)
+       teamrouter distribute <on|off|adaptive|load>
+       teamrouter distribute adaptive --scoring <burndown|pressure>";
 
-const EXPIRY_USAGE: &str = "Usage: teamclaude expiry                        (show the current setting)
-       teamclaude expiry <on|off> [--tolerance <ratio>] [--reclaim-hours <hours>] [--preempt|--no-preempt]
+const EXPIRY_USAGE: &str = "Usage: teamrouter expiry                        (show the current setting)
+       teamrouter expiry <on|off> [--tolerance <ratio>] [--reclaim-hours <hours>] [--preempt|--no-preempt]
 
 Expiry-pressure routing: prefer the accounts whose weekly quota is ample and
 resets soonest. --tolerance is how far below the best pressure an account may
@@ -82,11 +82,11 @@ pub async fn probe_command(args: &Args) -> Result<i32> {
         } else {
             console_log!("Quota probe: off (passive only)");
         }
-        console_log!("Set with: teamclaude probe <off|seconds>   e.g. teamclaude probe 300");
+        console_log!("Set with: teamrouter probe <off|seconds>   e.g. teamrouter probe 300");
         return Ok(0);
     };
 
-    let seconds = seconds_of(arg, "Usage: teamclaude probe <off|seconds>")?;
+    let seconds = seconds_of(arg, "Usage: teamrouter probe <off|seconds>")?;
     let (saved, ()) = update_config_or_exit(|disk| set_probe_seconds(disk, &js::value::number(seconds))).await?;
     if seconds > 0.0 {
         console_log!(
@@ -114,9 +114,9 @@ pub async fn warmup_command(args: &Args) -> Result<i32> {
         } else {
             console_log!("Keep-warm: off");
         }
-        console_log!("Set with: teamclaude warmup <off|seconds>");
-        console_log!("          teamclaude warmup reset HH:MM --timezone Area/City");
-        console_log!("          teamclaude warmup rolling HH:MM --timezone Area/City");
+        console_log!("Set with: teamrouter warmup <off|seconds>");
+        console_log!("          teamrouter warmup reset HH:MM --timezone Area/City");
+        console_log!("          teamrouter warmup rolling HH:MM --timezone Area/City");
         console_log!("Note: warming spawns a minimal `claude` per idle account and DOES spend a little quota");
         console_log!("(unlike the passive quota probe). It only warms accounts whose 5h window is idle.");
         return Ok(0);
@@ -129,7 +129,7 @@ pub async fn warmup_command(args: &Args) -> Result<i32> {
         let flag_first = rest.iter().skip(2).position(|a| a == "--timezone") == Some(0);
         let timezone = rest.get(3).filter(|t| !t.is_empty());
         let (Some(reset_time), Some(timezone), true) = (reset_time, timezone, flag_first && rest.len() == 4) else {
-            return Err(usage(&format!("Usage: teamclaude warmup {arg} HH:MM --timezone Area/City")));
+            return Err(usage(&format!("Usage: teamrouter warmup {arg} HH:MM --timezone Area/City")));
         };
         let schedule = json!({"resetTime": reset_time, "timezone": timezone});
         let (saved, ()) = update_config_or_exit(|disk| set_warmup_schedule(disk, arg, &schedule)).await?;
@@ -138,7 +138,7 @@ pub async fn warmup_command(args: &Args) -> Result<i32> {
         return Ok(0);
     }
 
-    let seconds = seconds_of(arg, "Usage: teamclaude warmup <off|seconds>")?;
+    let seconds = seconds_of(arg, "Usage: teamrouter warmup <off|seconds>")?;
     let (saved, ()) = update_config_or_exit(|disk| set_warmup_seconds(disk, &js::value::number(seconds))).await?;
     if seconds > 0.0 {
         console_log!(
@@ -170,8 +170,8 @@ pub async fn threshold_command(args: &Args) -> Result<i32> {
 
     if rest.is_empty() {
         print_thresholds(&config["switchThreshold"]);
-        console_log!("Set with: teamclaude threshold <1-100>   e.g. teamclaude threshold 90");
-        console_log!("Per bucket: teamclaude threshold unified7d=90   (=default drops it again)");
+        console_log!("Set with: teamrouter threshold <1-100>   e.g. teamrouter threshold 90");
+        console_log!("Per bucket: teamrouter threshold unified7d=90   (=default drops it again)");
         return Ok(0);
     }
 
@@ -285,14 +285,14 @@ pub async fn distribute_command(args: &Args) -> Result<i32> {
         let scoring =
             if current == "adaptive" { format!(" (scoring: {})", adaptive_scoring(&config)) } else { String::new() };
         console_log!("Session distribution: {current}{scoring}");
-        console_log!("Set with: teamclaude distribute <on|off|adaptive|load>");
+        console_log!("Set with: teamrouter distribute <on|off|adaptive|load>");
         console_log!("On: each session stays on its account for cache reuse, and new sessions spread");
         console_log!("across equal-priority accounts by load. Off: quota-driven rotation only.");
         console_log!("Adaptive: concentrate new sessions on the account with the least remaining");
         console_log!("weekly credit, tapering off near its threshold and backing off when it is busy.");
         console_log!("Its default scoring, burndown, does not look at when a window resets; set");
         console_log!("--scoring pressure to weigh remaining credit against the time to the weekly");
-        console_log!("reset. For reset-aware routing in any mode, see teamclaude expiry.");
+        console_log!("reset. For reset-aware routing in any mode, see teamrouter expiry.");
         return Ok(0);
     }
 
@@ -356,7 +356,7 @@ pub async fn expiry_command(args: &Args) -> Result<i32> {
     if positional.is_empty() && values.is_empty() && set.is_empty() {
         console_log!("{}", describe_expiry_routing(&config["expiryRouting"]));
         console_log!(
-            "Set with: teamclaude expiry <on|off> [--tolerance <ratio>] [--reclaim-hours <hours>] [--no-preempt]"
+            "Set with: teamrouter expiry <on|off> [--tolerance <ratio>] [--reclaim-hours <hours>] [--no-preempt]"
         );
         console_log!("On: prefer the accounts whose weekly quota is ample and resets soonest, so it");
         console_log!("is spent before it expires. This is what makes placement reset-aware.");

@@ -1,54 +1,54 @@
 # Quota
 
-How TeamClaude learns each account's quota, the two optional background jobs, an API-key account's prepaid credit, and what happens when everything is spent.
+How TeamRouter learns each account's quota, the two optional background jobs, an API-key account's prepaid credit, and what happens when everything is spent.
 
 ## How quota is observed
 
-TeamClaude is **passive** by default: it reads `anthropic-ratelimit-unified-*` headers off the responses that flow through it. An account that hasn't served a request yet shows unknown quota until rotation first reaches it.
+TeamRouter is **passive** by default: it reads `anthropic-ratelimit-unified-*` headers off the responses that flow through it. An account that hasn't served a request yet shows unknown quota until rotation first reaches it.
 
-Observed quota is persisted to `teamclaude.state.json` next to the config, so rotation state survives a restart. Stale windows are discarded automatically, and the file is safe to delete — quota is simply re-learned from traffic.
+Observed quota is persisted to `teamrouter.state.json` next to the config, so rotation state survives a restart. Stale windows are discarded automatically, and the file is safe to delete — quota is simply re-learned from traffic.
 
 ### Accounts without a 5-hour window
 
-Not every subscription meters both windows. Anthropic is removing the 5-hour limit from its **Ultra** plan (the former Max 20x) one verified account at a time, while the weekly limit stays; some Codex plans have never had one. Such an account rotates on its weekly window alone. TeamClaude records the fact per account (`sessionWindowStated: false` in `teamclaude status --json`), keeps it across restarts, and reads it from either source:
+Not every subscription meters both windows. Anthropic is removing the 5-hour limit from its **Ultra** plan (the former Max 20x) one verified account at a time, while the weekly limit stays; some Codex plans have never had one. Such an account rotates on its weekly window alone. TeamRouter records the fact per account (`sessionWindowStated: false` in `teamrouter status --json`), keeps it across restarts, and reads it from either source:
 
 - A **response** that states the weekly window and carries no `anthropic-ratelimit-unified-5h-*` header at all. Only a response that was served counts: an error status, or a `rejected` overall, weekly or Fable status, is no evidence about the plan, since a weekly-rejection 429 on a metered account can carry the weekly headers alone. A 5-hour reading taken before the change is left in place and keeps gating until its own reset: one response is weaker evidence of absence than the usage endpoint. A reading with no reset is cleared instead, since nothing would ever expire it: an idle account reads 0% with no reset, which would otherwise show as a Session row at 0% for good. A reading that runs out on such an account counts as a session reset, the event that can move rotation onto an account whose weekly window ends sooner, only when it was holding the account out of rotation (at its `unified5h` switch threshold or `maxUsage` cap): its expiry then brings the account back just as a reset does. A reading below both kept nothing out, and no fresh 5-hour allowance follows it.
 - The **[quota probe](#quota-probe)**, when its payload has a weekly reading and names no 5-hour window: `five_hour` carries neither a utilization nor a reset, and the `limits` list, where the payload has one, has no `session` entry. A payload that still names the window without a reading concludes nothing, the same as a response carrying a 5-hour reset without its utilization. The probe reads every limit at once, so it also clears a 5-hour reading left from before the change, along with a stored upstream `rejected` verdict, unless a weekly reading at its switch threshold still accounts for that verdict. Clearing a reading that was holding the account out of rotation counts as a session reset, by the same rule as a reading that runs out.
 
-On the Anthropic side only a subscription records it from headers; a third-party backend that answers in Anthropic's header names does not. [Keep-warm](#keep-warm) skips the account from then on. Once no 5-hour reading is left (cleared as above, or run out at its reset), `teamclaude status` and the TUI drop the Session row (the TUI row draws the weekly bar alone: across both bar cells where the table draws two, in the one slot where it draws one; see [usage](usage.md)), and a `unified5h` switch threshold or `maxUsage` cap has nothing to apply to. Until then the old reading is still drawn, and still gates, as it would on any account. A response or probe that states a 5-hour window again (a downgrade, or the limit coming back) reverses all of it.
+On the Anthropic side only a subscription records it from headers; a third-party backend that answers in Anthropic's header names does not. [Keep-warm](#keep-warm) skips the account from then on. Once no 5-hour reading is left (cleared as above, or run out at its reset), `teamrouter status` and the TUI drop the Session row (the TUI row draws the weekly bar alone: across both bar cells where the table draws two, in the one slot where it draws one; see [usage](usage.md)), and a `unified5h` switch threshold or `maxUsage` cap has nothing to apply to. Until then the old reading is still drawn, and still gates, as it would on any account. A response or probe that states a 5-hour window again (a downgrade, or the limit coming back) reverses all of it.
 
 The wire shape after the change has not been seen on a live Ultra account yet. The rule above assumes the 5-hour headers are simply dropped and the usage endpoint reports `five_hour` as null or leaves it out, and drops the `session` entry from `limits`.
 
 ## Fleet quota endpoint
 
-`GET /teamclaude/quota` returns the quota data intended for lightweight consumers such as a Claude Code status line. It includes every account's observed limits plus tier-weighted fleet aggregates for the shared 5-hour window, shared weekly window, Sonnet weekly window, and Fable weekly window. Sonnet and Fable fall back to the shared weekly bucket on accounts where Anthropic does not report a dedicated bucket. Windows reported by a third-party backend (see below) fill the `fiveHour`, `weeklyShared` and `monthly` buckets with a `backend*` source on accounts that have no Anthropic readings of their own; `monthly` exists only for such backends. Backend windows join only the per-account buckets: they are excluded from the aggregates by source, whatever tier the account claims. Each backend bucket also carries `observedAt`, the millisecond timestamp of the probe that read it: a probe that fails keeps the last good reading rather than clearing it, and a window with no reset never expires, so the age is what tells a fresh value from an old one. Its top-level `warmup` object reports whether keep-warm is off, interval-based, scheduled for a daily reset target, or running on an anchored five-hour cadence. Scheduled modes include the configured timezone, missed-run policy, and next warm-up/reset timestamps; rolling mode also includes `anchorResetAt`, `cadenceSeconds`, `nearResetToleranceSeconds`, and `postResetBufferSeconds`.
+`GET /teamrouter/quota` returns the quota data intended for lightweight consumers such as a Claude Code status line. It includes every account's observed limits plus tier-weighted fleet aggregates for the shared 5-hour window, shared weekly window, Sonnet weekly window, and Fable weekly window. Sonnet and Fable fall back to the shared weekly bucket on accounts where Anthropic does not report a dedicated bucket. Windows reported by a third-party backend (see below) fill the `fiveHour`, `weeklyShared` and `monthly` buckets with a `backend*` source on accounts that have no Anthropic readings of their own; `monthly` exists only for such backends. Backend windows join only the per-account buckets: they are excluded from the aggregates by source, whatever tier the account claims. Each backend bucket also carries `observedAt`, the millisecond timestamp of the probe that read it: a probe that fails keeps the last good reading rather than clearing it, and a window with no reset never expires, so the age is what tells a fresh value from an old one. Its top-level `warmup` object reports whether keep-warm is off, interval-based, scheduled for a daily reset target, or running on an anchored five-hour cadence. Scheduled modes include the configured timezone, missed-run policy, and next warm-up/reset timestamps; rolling mode also includes `anchorResetAt`, `cadenceSeconds`, `nearResetToleranceSeconds`, and `postResetBufferSeconds`.
 
-The route answers two bodies by caller. Full-scope client keys, the shared `proxy.apiKey` and the key-exempt loopback caller (the operator) read the complete body described above; an inference-scoped client key (`proxy.clientKeys[].scope: "inference"`) reads `{"aggregate": …}` only — no `accounts`, tiers, `unknownTiers`, `warmup` or other extras — while every other `/teamclaude/*` route stays a 403 for it. Both answers to this one URL carry `Cache-Control: no-store`, so a cache in front cannot hand one caller's body to another.
+The route answers two bodies by caller. Full-scope client keys, the shared `proxy.apiKey` and the key-exempt loopback caller (the operator) read the complete body described above; an inference-scoped client key (`proxy.clientKeys[].scope: "inference"`) reads `{"aggregate": …}` only — no `accounts`, tiers, `unknownTiers`, `warmup` or other extras — while every other `/teamrouter/*` route stays a 403 for it. Both answers to this one URL carry `Cache-Control: no-store`, so a cache in front cannot hand one caller's body to another.
 
-Subscription capacity is weighted relative to Claude Pro: Pro and Team Standard are `1`, Max 5x and Team tier 1 are `5`, and Max 20x and Team tier 2 are `20`. Anthropic renamed Max 20x to Ultra (at the same weekly limit) and Max 5x to Max on 2026-10-30, and the tier string a renamed account reports has not been observed yet. A rate-limit tier containing `ultra` is weighed as `20`; any other new string, such as one for the renamed Max plan that no longer contains `5x`, is reported under `unknownTiers` until it has been observed and added. The `fiveHour` aggregate covers the accounts that hold a 5-hour reading. An account [without that window](#accounts-without-a-5-hour-window) stops contributing to it once its last reading is gone, cleared by a probe, reaching its own reset, or carrying no reset at all; a response alone leaves the reading in place, so until then it still counts, as it still gates selection. It counts towards the weekly aggregates either way. Each entry under `accounts` carries `sessionWindow`: `false` when the plan meters no 5-hour window, `true` when it does, `null` before a reading has said; it tells "no limit" from "not reported yet", where `buckets.fiveHour` is null for both. `weeklyWindow` answers the same question for the weekly window (a Team seat meters none). The `fiveHour` aggregate also carries `exemptAccounts` and `exemptWeight`, the count and tier weight of the accounts it leaves out for that reason (only accounts with a tier weight: a Codex account has none, so a Codex plan without the window is in neither the aggregate nor these counts), so a consumer can tell a nearly spent session quota from one that applies to a small part of the fleet. When no account holds a 5-hour reading the aggregate is `null`, as before, and the per-account `sessionWindow` says why. TeamClaude reads the organization and seat tier from the OAuth profile. An unrecognized tier remains visible under `accounts` and `unknownTiers` but is excluded from the aggregate instead of being assigned a guessed weight. API-key token and request limits remain per-account because their units cannot be combined with subscription utilization. An API-key account with a [prepaid-credit](#prepaid-api-credit) setting also carries a `credit` object (money, not a window, so it joins no aggregate).
+Subscription capacity is weighted relative to Claude Pro: Pro and Team Standard are `1`, Max 5x and Team tier 1 are `5`, and Max 20x and Team tier 2 are `20`. Anthropic renamed Max 20x to Ultra (at the same weekly limit) and Max 5x to Max on 2026-10-30, and the tier string a renamed account reports has not been observed yet. A rate-limit tier containing `ultra` is weighed as `20`; any other new string, such as one for the renamed Max plan that no longer contains `5x`, is reported under `unknownTiers` until it has been observed and added. The `fiveHour` aggregate covers the accounts that hold a 5-hour reading. An account [without that window](#accounts-without-a-5-hour-window) stops contributing to it once its last reading is gone, cleared by a probe, reaching its own reset, or carrying no reset at all; a response alone leaves the reading in place, so until then it still counts, as it still gates selection. It counts towards the weekly aggregates either way. Each entry under `accounts` carries `sessionWindow`: `false` when the plan meters no 5-hour window, `true` when it does, `null` before a reading has said; it tells "no limit" from "not reported yet", where `buckets.fiveHour` is null for both. `weeklyWindow` answers the same question for the weekly window (a Team seat meters none). The `fiveHour` aggregate also carries `exemptAccounts` and `exemptWeight`, the count and tier weight of the accounts it leaves out for that reason (only accounts with a tier weight: a Codex account has none, so a Codex plan without the window is in neither the aggregate nor these counts), so a consumer can tell a nearly spent session quota from one that applies to a small part of the fleet. When no account holds a 5-hour reading the aggregate is `null`, as before, and the per-account `sessionWindow` says why. TeamRouter reads the organization and seat tier from the OAuth profile. An unrecognized tier remains visible under `accounts` and `unknownTiers` but is excluded from the aggregate instead of being assigned a guessed weight. API-key token and request limits remain per-account because their units cannot be combined with subscription utilization. An API-key account with a [prepaid-credit](#prepaid-api-credit) setting also carries a `credit` object (money, not a window, so it joins no aggregate).
 
 Remote callers authenticate exactly like the other control endpoints:
 
 ```bash
-curl -H "x-api-key: $TEAMCLAUDE_API_KEY" https://proxy.example.com/teamclaude/quota
+curl -H "x-api-key: $TEAMROUTER_API_KEY" https://proxy.example.com/teamrouter/quota
 ```
 
-The optional quota probe also fills missing tier metadata on its first successful refresh. Tier metadata is persisted with observed quota in `teamclaude.state.json`, so it survives subsequent restarts.
+The optional quota probe also fills missing tier metadata on its first successful refresh. Tier metadata is persisted with observed quota in `teamrouter.state.json`, so it survives subsequent restarts.
 
 ## Claude Code usage endpoint
 
 Claude Code's `/usage` reads `GET {ANTHROPIC_BASE_URL}/api/oauth/usage`, so the proxy answers that path itself from the same aggregates instead of forwarding it to Anthropic, which refuses it without an `x-api-key`. The reply is Anthropic's shape, not this proxy's: `five_hour` from the `fiveHour` aggregate and `seven_day` from `weeklyShared`, with `utilization` as percentage used (0–100, not the 0–1 fraction the model stores) and `resets_at` as an ISO-8601 time or `null`. A percentage floors to the hundredth below 100 and reports exactly 100 only at or over the limit, so a window a hair short of full is not shown as exhausted. A window the aggregate does not know is omitted rather than reported as `0%`; it is `null` only when the pool knows every account's plan and every one of them meters no such window (`sessionWindow`/`weeklyWindow` false). `seven_day_sonnet` is the fleet's Sonnet weekly row, or `null` when no known plan meters Sonnet, and `seven_day_opus` is always `null`.
 
-Per-model weekly caps go in `limits[]` as `weekly_scoped` entries, which is what Claude Code projects into `model_scoped` (after its own overage allowlist) and what T3 Code reads as model rows. A family appears only when at least one known-weight account meters it itself; the value is **effective pool capacity**, not just those meters. Family spend counts against the shared weekly window too, so each known-weight account contributes the larger of its own family reading and its shared weekly reading, counted at most as a full allowance (so one account's paid overage cannot hide another's remaining headroom), weighted by tier, and the row resets at the earliest of the chosen resets. Fable comes first, then Sonnet; the list is omitted when neither has a row, meaning unknown. `extra_usage`, `spend` and `cedar_ember` are never emitted: the first two are per-account money, and the pool does not model the third. The query flags the CLI appends (`cedar_ember`, `at_wall`, `skip_spend`) change nothing, and the same key gate as `/teamclaude/quota` applies.
+Per-model weekly caps go in `limits[]` as `weekly_scoped` entries, which is what Claude Code projects into `model_scoped` (after its own overage allowlist) and what T3 Code reads as model rows. A family appears only when at least one known-weight account meters it itself; the value is **effective pool capacity**, not just those meters. Family spend counts against the shared weekly window too, so each known-weight account contributes the larger of its own family reading and its shared weekly reading, counted at most as a full allowance (so one account's paid overage cannot hide another's remaining headroom), weighted by tier, and the row resets at the earliest of the chosen resets. Fable comes first, then Sonnet; the list is omitted when neither has a row, meaning unknown. `extra_usage`, `spend` and `cedar_ember` are never emitted: the first two are per-account money, and the pool does not model the third. The query flags the CLI appends (`cedar_ember`, `at_wall`, `skip_spend`) change nothing, and the same key gate as `/teamrouter/quota` applies.
 
 ## Quota probe
 
 If you'd rather keep idle accounts' quota fresh, enable the background probe:
 
 ```bash
-teamclaude probe 300    # refresh every 300s
-teamclaude probe off    # back to passive (default)
-teamclaude probe        # show current setting
+teamrouter probe 300    # refresh every 300s
+teamrouter probe off    # back to passive (default)
+teamrouter probe        # show current setting
 ```
 
 The **Quota probe** row on the TUI settings screen (`g`) does the same thing, and `p` on the main screen is a one-shot refresh of every account.
@@ -61,13 +61,13 @@ The probe is also the only source for the **Sonnet 7-day** bucket, when your pla
 
 It is likewise the only source for Claude's [banked usage-limit resets](accounts.md#claude-banked-usage-limit-resets), read from the same call.
 
-For Anthropic accounts the probe also reads the OAuth profile (`/api/oauth/profile`, also zero-spend): on every cycle while the account has no plan or tier on record, then on the first cycle at least an hour after the last successful read; a failed or timed-out read is tried again on the next cycle. An on-demand probe (TUI `p`, `POST /teamclaude/probe`, the MCP `probe_quota` tool) reads it at once whatever the hour says, and a profile read that fails while the usage read succeeds shows in the account's probe status as `profile: <reason>`. A profile that stops showing the account's Max or Pro plan is reported in status; see [When a plan lapses](accounts.md#when-a-plan-lapses).
+For Anthropic accounts the probe also reads the OAuth profile (`/api/oauth/profile`, also zero-spend): on every cycle while the account has no plan or tier on record, then on the first cycle at least an hour after the last successful read; a failed or timed-out read is tried again on the next cycle. An on-demand probe (TUI `p`, `POST /teamrouter/probe`, the MCP `probe_quota` tool) reads it at once whatever the hour says, and a profile read that fails while the usage read succeeds shows in the account's probe status as `profile: <reason>`. A profile that stops showing the account's Max or Pro plan is reported in status; see [When a plan lapses](accounts.md#when-a-plan-lapses).
 
 ### Revalidating a spent family bucket
 
 Those `7d_oi` headers ride on **Fable responses only** — no other model's response carries them. That makes a spent Fable (or Sonnet) reading self-sealing: once it reads at or above the switch threshold, rotation stops sending that family to the account, which is also the only thing that could have refreshed the reading ([#167](https://github.com/KarpelesLab/teamclaude/issues/167)).
 
-So a spent family reading is trusted for 30 minutes. After that it is dropped, the family falls back to the shared weekly bucket, and the next request of that family re-establishes the truth from real headers — a rejection re-arms the gate with a fresh reading for another 30 minutes, so a genuinely spent bucket costs at most one rejected request per account per window. Set `TEAMCLAUDE_FAMILY_STALE_MS` to tune the window. Readings with headroom are never dropped: they gate nothing.
+So a spent family reading is trusted for 30 minutes. After that it is dropped, the family falls back to the shared weekly bucket, and the next request of that family re-establishes the truth from real headers — a rejection re-arms the gate with a fresh reading for another 30 minutes, so a genuinely spent bucket costs at most one rejected request per account per window. Set `TEAMROUTER_FAMILY_STALE_MS` to tune the window. Readings with headroom are never dropped: they gate nothing.
 
 Running the probe sidesteps this entirely — it refreshes the family buckets from the usage endpoint without spending quota, so a reset is picked up within one probe interval instead of within the staleness window.
 
@@ -75,7 +75,7 @@ A probe revalidates a family bucket in full, which includes concluding that ther
 
 ## Spend from outside the proxy
 
-An account in the pool can also be used somewhere else — a local login, a credentials file on another machine — and that spend lands on the same weekly limit while none of the proxy's counters see it. `quota.outsideSpend` in `/teamclaude/status` reports how much of each weekly window was spent elsewhere, as a share of that week:
+An account in the pool can also be used somewhere else — a local login, a credentials file on another machine — and that spend lands on the same weekly limit while none of the proxy's counters see it. `quota.outsideSpend` in `/teamrouter/status` reports how much of each weekly window was spent elsewhere, as a share of that week:
 
 ```json
 "outsideSpend": {
@@ -84,7 +84,7 @@ An account in the pool can also be used somewhere else — a local login, a cred
 }
 ```
 
-`teamclaude status` shows the same thing in one line: `4.0% of the week went elsewhere · Fable week: not measurable`.
+`teamrouter status` shows the same thing in one line: `4.0% of the week went elsewhere · Fable week: not measurable`.
 
 How it is attributed. Between two fresh readings of one window on one account:
 
@@ -108,11 +108,11 @@ Each window is in one of three states, and only the first carries a number:
 | `not_measurable` | there were fresh readings, but the proxy was serving the account across every interval between them |
 | `not_observed` | fewer than two fresh readings in this window — typically the probe is off and the account was not routed to |
 
-`since` is when tracking of the current window started (the first fresh reading of it). Only weekly windows are tracked — the all-models weekly and any family bucket the account reports. The 5h window rolls over too often for a floor to say anything. The sums persist in `teamclaude.state.json`; the interval spanning a restart is never attributed to the outside, since the proxy cannot know what it served while it was down.
+`since` is when tracking of the current window started (the first fresh reading of it). Only weekly windows are tracked — the all-models weekly and any family bucket the account reports. The 5h window rolls over too often for a floor to say anything. The sums persist in `teamrouter.state.json`; the interval spanning a restart is never attributed to the outside, since the proxy cannot know what it served while it was down.
 
 ## Burn-rate forecast
 
-The burn-rate learner behind [adaptive distribution](routing.md#adaptive-distribution) runs in every mode. `quota.forecast` in `/teamclaude/status` reads it out per weekly window: the learned rate, and when the account reaches its switch threshold at that rate, next to when the window resets.
+The burn-rate learner behind [adaptive distribution](routing.md#adaptive-distribution) runs in every mode. `quota.forecast` in `/teamrouter/status` reads it out per weekly window: the learned rate, and when the account reaches its switch threshold at that rate, next to when the window resets.
 
 ```json
 "forecast": {
@@ -122,7 +122,7 @@ The burn-rate learner behind [adaptive distribution](routing.md#adaptive-distrib
 
 `ratePerHour` is a share of the window per hour (`0.0029` is 0.29% an hour). `reachesThresholdAt` and `resetAt` are ms epoch, like the quota's own `*Reset` fields. `threshold` is the account's own [switch threshold](#switch-threshold) for that window. A family bucket that has no field of its own (`scoped:opus`) is gated against the shared weekly threshold, and is forecast against it too.
 
-`teamclaude status` says something only when it matters: `week reaches 98% in ~31h, resets in 52h`. A window that resets before it reaches the threshold is the good case and gets no sentence.
+`teamrouter status` says something only when it matters: `week reaches 98% in ~31h, resets in 52h`. A window that resets before it reaches the threshold is the good case and gets no sentence.
 
 `null` means "no answer", never "never":
 
@@ -136,7 +136,7 @@ What the rate is. It is the learner's moving average of how fast utilization ros
 
 ## Fleet forecast
 
-The burn-rate forecast answers for one account. The fleet forecast ([#550](https://github.com/KarpelesLab/teamclaude/issues/550)) answers for the whole pool: when is every account out at once, and when does the first one come back? `fleetForecast` in `/teamclaude/status`:
+The burn-rate forecast answers for one account. The fleet forecast ([#550](https://github.com/KarpelesLab/teamclaude/issues/550)) answers for the whole pool: when is every account out at once, and when does the first one come back? `fleetForecast` in `/teamrouter/status`:
 
 ```json
 "fleetForecast": { "allOutAt": 1780000000000, "firstBackAt": 1780014400000, "boundBy": "weekly", "ratePerDay": 1.38 }
@@ -157,7 +157,7 @@ The burn-rate forecast answers for one account. The fleet forecast ([#550](https
 
 `accounts` gives each account's state at `from` and every change after it, keyed by account name; `bucket` names what blocks it. `outages` are the stretches in which no account is usable, `to: null` for one still running at `to`. `busier` repeats the outages with every rate a quarter higher. Unlike `fleetForecast`, it answers when nothing runs out; it is `null` only with no account to forecast or too little history to measure a rate (the first two cases below).
 
-`teamclaude status` shows it as one line, only when there is a forecast: `all accounts out in ~31h (weekly), first back 4h later`.
+`teamrouter status` shows it as one line, only when there is a forecast: `all accounts out in ~31h (weekly), first back 4h later`.
 
 `fleetForecast` is `null` until the proxy has 48 hours of samples, `null` when the samples cover too little of a rate window to trust (under 6 hours of the weekly window, or under 1 hour of the last 6 hours), and `null` when nothing runs out within 14 days.
 
@@ -171,25 +171,25 @@ How it works. Every 15 minutes the proxy stores one sample per account from the 
 
 A window reset shows in the samples as a drop, or as an empty reading where the proxy had cleared the window at its reset; a drop is never counted as negative spend, and the first reading of the new window counts in full. The forecast covers Anthropic subscription accounts in rotation. Codex accounts are a separate pool, a disabled account is not in rotation, and an API key meters no window.
 
-The samples are kept in `teamclaude.quota-series.json` next to the config, not in the state file. The file is written atomically, keeps 7 days and at most 800 samples per account, and drops the history of an account at the next sample after it is removed. A missing or corrupt file is empty history, so it is safe to delete; the forecast is `null` again until 48 hours of new samples accumulate.
+The samples are kept in `teamrouter.quota-series.json` next to the config, not in the state file. The file is written atomically, keeps 7 days and at most 800 samples per account, and drops the history of an account at the next sample after it is removed. A missing or corrupt file is empty history, so it is safe to delete; the forecast is `null` again until 48 hours of new samples accumulate.
 
 ## Keep-warm
 
 The rolling **5-hour session window** only starts once an account sends a real message. So when your active account runs out and rotation moves to a cold account, that account's 5h window starts *then* — right when you need its full headroom. Keep-warm ([#76](https://github.com/KarpelesLab/teamclaude/issues/76)) starts the timer on idle accounts ahead of time, so the next account is already partway (or fully) through a fresh window when it's needed.
 
 ```bash
-teamclaude warmup 600                                      # warm idle accounts every 600s
-teamclaude warmup reset 15:30 --timezone Europe/Moscow     # target a daily 15:30 reset
-teamclaude warmup rolling 15:30 --timezone Europe/Moscow   # anchor resets at 15:30, then every 5h
-teamclaude warmup off                                      # disable either mode
-teamclaude warmup                                          # show current setting
+teamrouter warmup 600                                      # warm idle accounts every 600s
+teamrouter warmup reset 15:30 --timezone Europe/Moscow     # target a daily 15:30 reset
+teamrouter warmup rolling 15:30 --timezone Europe/Moscow   # anchor resets at 15:30, then every 5h
+teamrouter warmup off                                      # disable either mode
+teamrouter warmup                                          # show current setting
 ```
 
-> ⚠️ **This spends a little quota — unlike the passive quota probe.** The 5h timer can't be started by a read-only call, so keep-warm sends a real (minimal) message: for each eligible idle account it spawns a one-shot `claude -p --bare --model haiku --output-format text "hi"` pointed at this proxy, pinned to that account. It only warms accounts whose 5h window is **not already running**, skips disabled/throttled/errored, third-party-backend and Codex accounts and any account that [meters no 5-hour window](#accounts-without-a-5-hour-window), and uses the cheapest model — but it does consume a few tokens and a slice of the 5h/weekly buckets per account per window. It looks for the `claude` CLI on `PATH`, then in `~/.local/bin`, which is where the native installer puts it. A proxy already running as a service finds that binary without another `service install`. Minimum interval 60s; changes apply live. Status shows under `warm` in `teamclaude status --json`.
+> ⚠️ **This spends a little quota — unlike the passive quota probe.** The 5h timer can't be started by a read-only call, so keep-warm sends a real (minimal) message: for each eligible idle account it spawns a one-shot `claude -p --bare --model haiku --output-format text "hi"` pointed at this proxy, pinned to that account. It only warms accounts whose 5h window is **not already running**, skips disabled/throttled/errored, third-party-backend and Codex accounts and any account that [meters no 5-hour window](#accounts-without-a-5-hour-window), and uses the cheapest model — but it does consume a few tokens and a slice of the 5h/weekly buckets per account per window. It looks for the `claude` CLI on `PATH`, then in `~/.local/bin`, which is where the native installer puts it. A proxy already running as a service finds that binary without another `service install`. Minimum interval 60s; changes apply live. Status shows under `warm` in `teamrouter status --json`.
 
-Reset mode stores the target wall time and IANA timezone in the config, then subtracts Anthropic's fixed five-hour window to find each warm-up. It recalculates the next calendar occurrence after startup, every run, and a config reload that changes the schedule, so daylight-saving changes do not drift the schedule. A reload that leaves the schedule as it is (every reload re-reads the whole file) leaves keep-warm running, and so does not cut a warm-up sweep short. It follows cron semantics: if TeamClaude was stopped at the scheduled time, that run is skipped and the server waits for the next future occurrence. The CLI confirmation prints the resolved local time, UTC time, timezone offset, and next occurrence.
+Reset mode stores the target wall time and IANA timezone in the config, then subtracts Anthropic's fixed five-hour window to find each warm-up. It recalculates the next calendar occurrence after startup, every run, and a config reload that changes the schedule, so daylight-saving changes do not drift the schedule. A reload that leaves the schedule as it is (every reload re-reads the whole file) leaves keep-warm running, and so does not cut a warm-up sweep short. It follows cron semantics: if TeamRouter was stopped at the scheduled time, that run is skipped and the server waits for the next future occurrence. The CLI confirmation prints the resolved local time, UTC time, timezone offset, and next occurrence.
 
-Rolling mode uses the requested local time to save the next reset whose warm-up time has not passed, then schedules warm-ups on the same absolute five-hour cadence indefinitely. The saved anchor keeps the phase stable across service restarts and config reloads. Missed slots are skipped with no catch-up request; TeamClaude waits for the next point on the original cadence. If Anthropic reports that an account's current window resets within two minutes of a rolling slot, TeamClaude waits until ten seconds after that reset and retries only that account. It rechecks the account first, so normal usage that already started a new window suppresses the delayed warm-up. The retry is also skipped if its timer or token refresh runs beyond the following minute. Each delay is logged, and so is each delayed warm-up that is dropped, with the reason. This short per-account delay handles clock and reset-reporting imprecision without moving the global cadence or replaying a missed slot after restart. Because 24 hours is not divisible by 5, only the anchor reset occurs at the requested wall time: later reset times move around the local clock, and daylight-saving changes can shift their displayed local time as well. The CLI prints each rolling instant with its own UTC offset and ISO timestamp so repeated DST wall times remain unambiguous. This is best effort: an account with a live five-hour window outside the tolerance or an ineligible state is skipped at that slot.
+Rolling mode uses the requested local time to save the next reset whose warm-up time has not passed, then schedules warm-ups on the same absolute five-hour cadence indefinitely. The saved anchor keeps the phase stable across service restarts and config reloads. Missed slots are skipped with no catch-up request; TeamRouter waits for the next point on the original cadence. If Anthropic reports that an account's current window resets within two minutes of a rolling slot, TeamRouter waits until ten seconds after that reset and retries only that account. It rechecks the account first, so normal usage that already started a new window suppresses the delayed warm-up. The retry is also skipped if its timer or token refresh runs beyond the following minute. Each delay is logged, and so is each delayed warm-up that is dropped, with the reason. This short per-account delay handles clock and reset-reporting imprecision without moving the global cadence or replaying a missed slot after restart. Because 24 hours is not divisible by 5, only the anchor reset occurs at the requested wall time: later reset times move around the local clock, and daylight-saving changes can shift their displayed local time as well. The CLI prints each rolling instant with its own UTC offset and ISO timestamp so repeated DST wall times remain unambiguous. This is best effort: an account with a live five-hour window outside the tolerance or an ineligible state is skipped at that slot.
 
 Keep-warm has nothing to do with the prompt cache — see [Prompt caching across rotation](routing.md#prompt-caching-across-rotation).
 
@@ -212,10 +212,10 @@ Keys are the quota field names — `unified5h`, `unified7d`, `unified7dFable`, `
 Either form can be set without a terminal attached:
 
 ```bash
-teamclaude threshold                  # show the effective table
-teamclaude threshold 90               # one number for every bucket
-teamclaude threshold unified7d=90     # add or change one bucket
-teamclaude threshold unified7d=default  # drop it again
+teamrouter threshold                  # show the effective table
+teamrouter threshold 90               # one number for every bucket
+teamrouter threshold unified7d=90     # add or change one bucket
+teamrouter threshold unified7d=default  # drop it again
 ```
 
 A running server picks the change up on the reload the command sends it. This is the only way to edit a per-bucket table in place: the TUI shows it read-only, and the single-number form there would flatten it.
@@ -234,7 +234,7 @@ The fleet-wide setting above is one number (or one table) for every account, whi
 { "name": "small-plan@example.com", "switchThreshold": 0.9 }
 ```
 
-Resolution is per bucket, not all-or-nothing: for a given bucket, TeamClaude checks the account table's entry for that bucket, then the account's own `default` (or a bare per-account number), and only then falls back to the fleet's own `switchThreshold` for that bucket. So a table that names only one bucket overrides just that one and inherits every other bucket from the fleet setting:
+Resolution is per bucket, not all-or-nothing: for a given bucket, TeamRouter checks the account table's entry for that bucket, then the account's own `default` (or a bare per-account number), and only then falls back to the fleet's own `switchThreshold` for that bucket. So a table that names only one bucket overrides just that one and inherits every other bucket from the fleet setting:
 
 ```json
 { "name": "b@example.com", "switchThreshold": { "unified7dFable": 0.8 } }
@@ -242,9 +242,9 @@ Resolution is per bucket, not all-or-nothing: for a given bucket, TeamClaude che
 
 leaves `b`'s `unified5h` and `unified7d` on whatever the fleet has configured, and only rotates Fable off at 80%.
 
-It is still a **preference**, exactly like the fleet setting: the all-exhausted revalidation probe can override it the same way, which is what keeps it a different setting from the hard `accounts[].maxUsage` cap above. The account's own value is what the bars, the `Models` row, and `teamclaude status` redden against for that account — see [Per-account usage caps](#per-account-usage-caps) for how the two ceilings are drawn together when both are set.
+It is still a **preference**, exactly like the fleet setting: the all-exhausted revalidation probe can override it the same way, which is what keeps it a different setting from the hard `accounts[].maxUsage` cap above. The account's own value is what the bars, the `Models` row, and `teamrouter status` redden against for that account — see [Per-account usage caps](#per-account-usage-caps) for how the two ceilings are drawn together when both are set.
 
-An override shows up wherever the account itself does — `teamclaude status` and the TUI (live and attach mode) — but only where it actually moves something: an account with no `switchThreshold`, or one whose table happens to repeat the fleet's own numbers, draws no extra line. `teamclaude status` shows it as its own row:
+An override shows up wherever the account itself does — `teamrouter status` and the TUI (live and attach mode) — but only where it actually moves something: an account with no `switchThreshold`, or one whose table happens to repeat the fleet's own numbers, draws no extra line. `teamrouter status` shows it as its own row:
 
 ```
   Weekly   [███████████░░░░░░] 62%
@@ -276,7 +276,7 @@ A bare number caps every bucket. Keys are the same quota field names as `switchT
 
 At the cap, that account receives **nothing**:
 
-- rotation skips it, reporting `capped` (or `advisor-capped`) in `teamclaude status`;
+- rotation skips it, reporting `capped` (or `advisor-capped`) in `teamrouter status`;
 - the all-exhausted revalidation probe skips it, unlike a `switchThreshold` decision;
 - a pinned request (`TC_ACCT`, `/tc-acct/<name>`) gets the exhausted answer rather than spending past the cap. A pin still never leaks to another account;
 - the paid fallback, and the last-resort revival of a throttled account when nothing is available, skip it too;
@@ -311,17 +311,17 @@ A usage cap is about quota. On a seat with **extra usage** enabled the interesti
 { "name": "work@example.com", "type": "oauth", "maxSpend": 20 }
 ```
 
-Written in the account's billing currency (`20` is $20.00), and judged against the month-to-date extra-usage figure the usage endpoint reports — the same figure `teamclaude status` prints as `$14.35 of $10,000.00 used this month`. At the cap the account stops **billing**, not serving: for the rest of the month it is held to its included quota, as if every bucket a request meters had a hard `maxUsage` of `1.0`. A request is admitted only when it is provably free — the shared session (5h) and weekly readings both known and under 100%, and for a model with its own weekly bucket (Fable, Sonnet, or a route's `bucket`) that bucket under 100% too, since family usage meters into both. Anything else — a bucket at 100%, a shared reading not yet taken or past its reset, a fresh upstream `rejected` status — bars the request, because an unknown reading is no proof the request is free. A family bucket with no reading is the exception: most plans meter no Sonnet bucket, and a family window past its reset starts again from zero, so the shared buckets govern, as they do everywhere else. A plan that states it meters no weekly window (a Team seat) is judged on its session window alone. A barred request is skipped exactly like a usage cap: rotation skips the account, the exhausted-fleet probe skips it, the [extra-usage fallback](#extra-usage-fallback) never bills it, a pin gets the exhausted answer. So a Fable request can be barred while Opus still runs on the same account. When upstream's figure resets with the month, the next probe lifts the cap by itself.
+Written in the account's billing currency (`20` is $20.00), and judged against the month-to-date extra-usage figure the usage endpoint reports — the same figure `teamrouter status` prints as `$14.35 of $10,000.00 used this month`. At the cap the account stops **billing**, not serving: for the rest of the month it is held to its included quota, as if every bucket a request meters had a hard `maxUsage` of `1.0`. A request is admitted only when it is provably free — the shared session (5h) and weekly readings both known and under 100%, and for a model with its own weekly bucket (Fable, Sonnet, or a route's `bucket`) that bucket under 100% too, since family usage meters into both. Anything else — a bucket at 100%, a shared reading not yet taken or past its reset, a fresh upstream `rejected` status — bars the request, because an unknown reading is no proof the request is free. A family bucket with no reading is the exception: most plans meter no Sonnet bucket, and a family window past its reset starts again from zero, so the shared buckets govern, as they do everywhere else. A plan that states it meters no weekly window (a Team seat) is judged on its session window alone. A barred request is skipped exactly like a usage cap: rotation skips the account, the exhausted-fleet probe skips it, the [extra-usage fallback](#extra-usage-fallback) never bills it, a pin gets the exhausted answer. So a Fable request can be barred while Opus still runs on the same account. When upstream's figure resets with the month, the next probe lifts the cap by itself.
 
-**`maxSpend` requires the quota probe.** The spend figure comes only from probe readings — a response carries no month-to-date amount — so it is refreshed on the probe's schedule (`quotaProbeSeconds`, or `teamclaude probe N`; see [Quota probe](#quota-probe)) and by the TUI's **`p`** refresh, never by the request in flight. The cap therefore binds within one probe interval of the figure being reached, not on the request that crosses it: what one interval can bill is the slack to budget for, and with the probe off the figure only moves when you press **`p`**, so the cap effectively never binds.
+**`maxSpend` requires the quota probe.** The spend figure comes only from probe readings — a response carries no month-to-date amount — so it is refreshed on the probe's schedule (`quotaProbeSeconds`, or `teamrouter probe N`; see [Quota probe](#quota-probe)) and by the TUI's **`p`** refresh, never by the request in flight. The cap therefore binds within one probe interval of the figure being reached, not on the request that crosses it: what one interval can bill is the slack to budget for, and with the probe off the figure only moves when you press **`p`**, so the cap effectively never binds.
 
 - The cap binds at the level set (`>=`). `0` means "not one cent": an account that has billed nothing is still admitted, the first billed cent bars it.
 - Only an account that **can** bill is judged. With extra usage off upstream no request costs money, and barring the account would only waste the quota it still has.
 - It is a total, not a preference — nothing overrides it. Combine it with `"maxUsage": 1.0` to stop before billing can start, and keep `maxSpend` as the backstop: it bounds the month's total to the cap plus whatever one probe interval can bill, not to the cent. The same slack applies once the cap holds: the bucket readings are refreshed by responses and the probe, so a request in flight when a bucket fills is billed.
 
-The TUI row shows the amount once anything has been billed, and the cap after it: `$14.35/20`. `teamclaude status` prints the same on the account's `Spend` line, and says `spend cap reached` there once the figure reaches it. The account's unavailable reason reads `extra-usage spend cap reached (maxSpend)` only while the cap bars it, judged on the shared session and weekly buckets; a bar on one model family alone (Fable, say) applies per request and does not show there.
+The TUI row shows the amount once anything has been billed, and the cap after it: `$14.35/20`. `teamrouter status` prints the same on the account's `Spend` line, and says `spend cap reached` there once the figure reaches it. The account's unavailable reason reads `extra-usage spend cap reached (maxSpend)` only while the cap bars it, judged on the shared session and weekly buckets; a bar on one model family alone (Fable, say) applies per request and does not show there.
 
-No CLI editor, matching `maxUsage`: hand-edit the config and let a running server pick it up on reload (**`R`** in the TUI, or `POST /teamclaude/reload`).
+No CLI editor, matching `maxUsage`: hand-edit the config and let a running server pick it up on reload (**`R`** in the TUI, or `POST /teamrouter/reload`).
 
 ## Extra-usage fallback
 
@@ -365,7 +365,7 @@ Normal subscription selection runs first. When only API accounts or backends hav
 
 Eligible route pins and explicit API-account choices take precedence over this automatic preference. With `distributeSessions` on, a choice that a higher-priority account outranks is reported as not taking effect: it leaves the preference in place, and stays recorded, so it applies once distribution is turned off. Manual subscription choices and subscription conversation pins yield to normal subscription capacity, and paid credits yield to eligible remaining included quota. A conversation can therefore move to another subscription and lose its prompt-cache affinity before any paid credits are used. New sessions follow the configured distribution mode within the selected tier. Adaptive placement uses its even fallback once those candidates are past their normal switch thresholds. Existing sessions keep their eligible account within that tier.
 
-With `preferExtraUsage: true`, an explicit `teamclaude switch <account>` can also select that subscription's fallback capacity, subject to the same spending order. Without `preferExtraUsage` a switch is what it is everywhere else: it holds against the automatic rankings while the account is under its threshold, and does nothing past it. The switch does not authorise credit use by itself. Hard limits still apply, and so does the rule that an API account with a strictly lower priority number goes first.
+With `preferExtraUsage: true`, an explicit `teamrouter switch <account>` can also select that subscription's fallback capacity, subject to the same spending order. Without `preferExtraUsage` a switch is what it is everywhere else: it holds against the automatic rankings while the account is under its threshold, and does nothing past it. The switch does not authorise credit use by itself. Hard limits still apply, and so does the rule that an API account with a strictly lower priority number goes first.
 
 With session distribution off and several preferred subscriptions in the same tier, the one already serving keeps the traffic for as long as it stays in that tier, instead of the least utilised being picked again on every request. Priority still decides between them first, and included quota on another preferred subscription is still used before paid credits.
 
@@ -373,13 +373,13 @@ A conversation pinned to a preferred subscription stays on it without moving the
 
 Utilization goes past 100% in overage, so `maxUsage` above 1.0 is a spend limit: `"maxUsage": 1.5` lets an account run to 150% of its plan and then stop, like any other cap. To bound the bill in money instead, set `maxSpend` — see [Per-account spend caps](#per-account-spend-caps) above; the fallback never bills an account at its spend cap (it may still use that account's free quota, like any other).
 
-The switch onto the fallback and back off it is logged once each, per model scope (a Fable-only episode is not ended by Opus traffic that still has headroom), and a failover hop onto it is logged once per episode too — the free-quota and the paid step each get their own line. While an account is **billing** — at 100% of a governing bucket, or with its month's spend seen rising — `teamclaude status` marks it:
+The switch onto the fallback and back off it is logged once each, per model scope (a Fable-only episode is not ended by Opus traffic that still has headroom), and a failover hop onto it is logged once per episode too — the free-quota and the paid step each get their own line. While an account is **billing** — at 100% of a governing bucket, or with its month's spend seen rising — `teamrouter status` marks it:
 
 ```
   Blocked  local switch threshold reached — serving on extra usage (paid overage), billing
 ```
 
-and the status payload carries `allowExtraUsage` and `onExtraUsage` per account; `onExtraUsage` is false while the fallback is only serving free quota past a threshold. The opt-in itself is visible before it is ever used: `extra usage allowed` in the account header of `teamclaude status`, an `xu` tag (yellow) at the end of the TUI row that turns into a red `xu!` while billing. With the quota probe on, the `Spend` row shows what has been billed this month.
+and the status payload carries `allowExtraUsage` and `onExtraUsage` per account; `onExtraUsage` is false while the fallback is only serving free quota past a threshold. The opt-in itself is visible before it is ever used: `extra usage allowed` in the account header of `teamrouter status`, an `xu` tag (yellow) at the end of the TUI row that turns into a red `xu!` while billing. With the quota probe on, the `Spend` row shows what has been billed this month.
 
 An account with `preferExtraUsage: true` that is billing reads as follows instead, for as long as it can still serve that way. Once it cannot (disabled, capped, throttled), the line goes back to the `Blocked` form with the reason:
 
@@ -387,7 +387,7 @@ An account with `preferExtraUsage: true` that is billing reads as follows instea
   Usage    serving on extra usage (paid overage), billing
 ```
 
-An account past its switch threshold that is not billing can still have fallback capacity, and where any account sets `allowExtraUsage`, `teamclaude status` says so in place of `Blocked  local switch threshold reached`:
+An account past its switch threshold that is not billing can still have fallback capacity, and where any account sets `allowExtraUsage`, `teamrouter status` says so in place of `Blocked  local switch threshold reached`:
 
 ```
   Fallback included quota available past switch threshold (fallback after normal rotation)
@@ -412,7 +412,7 @@ A [third-party backend account](accounts.md#third-party-backend-accounts) has no
 
 The reading is normalized to `{ label, text, utilization }`, with a `windows` map when the provider reports distinct windows. The TUI draws those windows as the account row's Ses/Wk bars, plus a Mon bar when a monthly window exists; rotation thresholds do not apply to them, since nothing gates a backend on them. A row with probed windows draws them in place of the metered Tok/Req pair. A plan with a monthly window and no weekly one draws the month in the Wk slot. A provider that reports a 0-1 fraction gets a bar like any other bucket; one that reports money or credits shows its text. A provider that publishes nothing keeps reading `unknown` — nothing is invented.
 
-With `synthesizeQuotaHeaders: true` the probed 5-hour and weekly windows are also stated to the client as `anthropic-ratelimit-unified-*` headers, so Claude Code shows them in its own `rate_limits` like an Anthropic account's. A monthly window has no such header and is only on `GET /teamclaude/quota`. See [configuration](configuration.md).
+With `synthesizeQuotaHeaders: true` the probed 5-hour and weekly windows are also stated to the client as `anthropic-ratelimit-unified-*` headers, so Claude Code shows them in its own `rate_limits` like an Anthropic account's. A monthly window has no such header and is only on `GET /teamrouter/quota`. See [configuration](configuration.md).
 
 Provider support lives entirely in `src/backend_quota.rs`, matched by the host of the account's `upstream`. Adding one is a single entry there (a path and a parse function, plus a header shape when the provider's monitor wants something other than a bearer, plus an optional balance hook); the prober, the quota field and the renderer never name a provider. Supported today:
 
@@ -439,7 +439,7 @@ Provider support lives entirely in `src/backend_quota.rs`, matched by the host o
 
 The `Tok` and `Req` bars on an [API-key account](accounts.md#api-key) are per-minute **rate-limit** headroom, read from the `anthropic-ratelimit-tokens-*` and `-requests-*` headers and cleared when the minute resets. They are not money. A key that draws on **prepaid credit** has a second question: how much of the credit is left before it renews. The usual case is the monthly API credit a Claude Max ($100) or Ultra ($200) plan grants a linked Claude Console organization: it is spent first, expires at the end of each billing cycle with no rollover, and covers the Claude API and the Agent SDK (`claude -p`) but not interactive Claude Code. Such a key is typically kept as a **disabled** account that only pinned, scheduled `claude -p` jobs reach, so its Tok/Req bars read `-` nearly always.
 
-`accounts[].credit` tells TeamClaude about the credit:
+`accounts[].credit` tells TeamRouter about the credit:
 
 ```json
 {
@@ -466,11 +466,11 @@ What is left is the amount minus the spend since the cycle began, from one of tw
 
 ### With an Admin API key: the organization's cost report (authoritative)
 
-With `credit.adminKey` set, TeamClaude reads the organization's spend since the cycle start from Anthropic's [Usage and Cost API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) (`GET /v1/organizations/cost_report`), every `refreshMinutes` (default 15, at least 1). The credit is organization-wide — every API key and workspace in the linked organization draws from the same balance — so the organization's spend is the right number, whichever key spent it.
+With `credit.adminKey` set, TeamRouter reads the organization's spend since the cycle start from Anthropic's [Usage and Cost API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) (`GET /v1/organizations/cost_report`), every `refreshMinutes` (default 15, at least 1). The credit is organization-wide — every API key and workspace in the linked organization draws from the same balance — so the organization's spend is the right number, whichever key spent it.
 
 - **Opt-in by the key's presence, and zero-spend.** The read sends no message, refreshes no token and touches no quota. It therefore runs for a **disabled** account too, with no `probeDisabledAccounts` needed: the pinned-only credit key is exactly the case it is for. It does not depend on the [quota probe](#quota-probe) being on.
-- **Admin keys** are created at [platform.claude.com/settings/admin-keys](https://platform.claude.com/settings/admin-keys) by an organization member with the admin role, and start with `sk-ant-admin01-`. They carry full admin access to the organization (Console admin keys have no scopes), so treat one like the account's own key: TeamClaude sends it to `api.anthropic.com` only (through the account's own [`routing`](accounts.md#per-account-routing-routing) proxy when it has one), and never logs it, prints it or puts it in a status, quota or MCP payload — an upstream error that quotes it back reads `[admin key]` instead. The Admin API is unavailable to individual accounts, so the Console organization must be set up first.
-- **Freshness.** Anthropic says cost data "typically appears within 5 minutes of API request completion, though delays might occasionally be longer". `asOf` is when TeamClaude read the report.
+- **Admin keys** are created at [platform.claude.com/settings/admin-keys](https://platform.claude.com/settings/admin-keys) by an organization member with the admin role, and start with `sk-ant-admin01-`. They carry full admin access to the organization (Console admin keys have no scopes), so treat one like the account's own key: TeamRouter sends it to `api.anthropic.com` only (through the account's own [`routing`](accounts.md#per-account-routing-routing) proxy when it has one), and never logs it, prints it or puts it in a status, quota or MCP payload — an upstream error that quotes it back reads `[admin key]` instead. The Admin API is unavailable to individual accounts, so the Console organization must be set up first.
+- **Freshness.** Anthropic says cost data "typically appears within 5 minutes of API request completion, though delays might occasionally be longer". `asOf` is when TeamRouter read the report.
 - **Failures.** A failed read keeps the last good reading of the cycle on display, says what failed, and waits the refresh interval doubled per consecutive failure, up to six hours. A **401 or 403** is reported as a credential problem on that account (`cr key!` on the TUI row before a first reading), never as zero spend. Reloading a config with a different admin key reads it at once and drops what the old key read.
 - **A new cycle** is read as soon as it begins.
 
@@ -478,7 +478,7 @@ The newer [Usage and Cost Analytics API](https://platform.claude.com/docs/en/man
 
 ### Without one: an estimate from the replies this proxy served
 
-With no admin key, TeamClaude prices every reply it serves on the account from the reply's own `usage` block — input, output, cache reads, and 5-minute and 1-hour cache writes, streamed or not — with a built-in copy of Anthropic's [price table](https://platform.claude.com/docs/en/about-claude/pricing), and keeps the running sum for the cycle in `teamclaude.state.json`, so it survives a restart. It is labeled an **estimate**:
+With no admin key, TeamRouter prices every reply it serves on the account from the reply's own `usage` block — input, output, cache reads, and 5-minute and 1-hour cache writes, streamed or not — with a built-in copy of Anthropic's [price table](https://platform.claude.com/docs/en/about-claude/pricing), and keeps the running sum for the cycle in `teamrouter.state.json`, so it survives a restart. It is labeled an **estimate**:
 
 - It sees **only traffic through this proxy**. Another key in the same organization, the Console's playground, or this key used directly all spend the same credit unseen. The figure it shows as left is therefore an **upper bound** (`at most $X left`, and `~` on the TUI row), and `trackedSince` says when it started watching in this cycle.
 - A reply on a **model the table does not price** adds nothing and marks the estimate **incomplete**, naming the model (`?` on the TUI row). So does a reply served in fast mode on a model without a fast-mode price, or on Priority Tier.
@@ -490,8 +490,8 @@ The two sources are kept apart rather than added together: the cost report carri
 ### Where it shows
 
 - **TUI**: the account row keeps `Tok` and `Req` and adds a `Cr` bar — the share of the credit spent, paced against the cycle like a weekly bar, its countdown the time to the renewal — and a tag with what is left: `$154.33 left`, `~$88.00 left` for the estimate, `$12.30 over` once the spend has gone past the amount (nothing is left of the included credit), a trailing `?` for an incomplete estimate and `!` for a failing read, `cr ?` before the first reading. The bar is the first thing to go on a narrow terminal; the tag stays. Attach mode draws the same from the status payload.
-- **`teamclaude status`**: a `Credit` line, e.g. `$154.33 of $200.00 left ($45.67 spent) · renews in 20d (2026-11-27) · Admin API cost report, read 4m ago`, or `at most $88.00 of $100.00 left ($12.00 spent) · … · estimate: replies through this proxy only, since 2026-11-06`.
-- **`GET /teamclaude/status`, `GET /teamclaude/quota` and the MCP `get_status` / `get_quota` tools**: a `credit` object on the account, present only when it has a credit setting:
+- **`teamrouter status`**: a `Credit` line, e.g. `$154.33 of $200.00 left ($45.67 spent) · renews in 20d (2026-11-27) · Admin API cost report, read 4m ago`, or `at most $88.00 of $100.00 left ($12.00 spent) · … · estimate: replies through this proxy only, since 2026-11-06`.
+- **`GET /teamrouter/status`, `GET /teamrouter/quota` and the MCP `get_status` / `get_quota` tools**: a `credit` object on the account, present only when it has a credit setting:
 
   | Field | Meaning |
   | --- | --- |
@@ -510,20 +510,20 @@ The two sources are kept apart rather than added together: the cost report carri
   | `incomplete` | local only: `{ replies, models: [{ model, replies, reason }] }` for replies that could not be priced, else `null` |
   | `error` | admin only: `{ kind, status, message, at }` for a failing read (`kind` `credential` for a 401/403), else `null` |
 
-No CLI editor: hand-edit the config and let a running server pick it up on reload (**`R`** in the TUI, or `POST /teamclaude/reload`).
+No CLI editor: hand-edit the config and let a running server pick it up on reload (**`R`** in the TUI, or `POST /teamrouter/reload`).
 
 ## Hold on exhaustion
 
-By default, when all accounts are exhausted TeamClaude returns a `429` immediately, which causes Claude Code to abort the current task. With `holdSeconds` set, the proxy **holds the HTTP connection open** instead and polls silently every ~60 seconds; the instant any account's quota resets, the request is forwarded and Claude Code resumes — the interruption never happens.
+By default, when all accounts are exhausted TeamRouter returns a `429` immediately, which causes Claude Code to abort the current task. With `holdSeconds` set, the proxy **holds the HTTP connection open** instead and polls silently every ~60 seconds; the instant any account's quota resets, the request is forwarded and Claude Code resumes — the interruption never happens.
 
 The refusal is still a `rate_limit_error` with the same message and `retry-after` header. Its body also carries `error.details`, so a client or a monitoring system can tell it from an upstream rate limit without reading the sentence. `error_code` is `pool_exhausted` when eligible accounts exist but are blocked, and `no_eligible_account` when none can serve the request at all (a configuration problem, not exhaustion). `retry_after_seconds` matches the header. `resets_at` is the ISO-8601 time the blocking window actually lifts, or `null` when no reset is known: a dead credential, an untimed block, or no eligible account.
 
-Set it in the config file (`~/.config/teamclaude.json`):
+Set it in the config file (`~/.config/teamrouter.json`):
 
 ```json
 "holdSeconds": 3600
 ```
 
-`teamclaude run` automatically raises `API_TIMEOUT_MS` on the spawned Claude Code process to `holdSeconds + 60` seconds, so the client-side timeout covers the full hold window. No manual Claude Code configuration is needed.
+`teamrouter run` automatically raises `API_TIMEOUT_MS` on the spawned Claude Code process to `holdSeconds + 60` seconds, so the client-side timeout covers the full hold window. No manual Claude Code configuration is needed.
 
 Useful for overnight or unattended runs: rather than waking up to a stopped task, the session resumes silently once a quota window opens.

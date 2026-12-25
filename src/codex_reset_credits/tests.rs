@@ -1167,7 +1167,7 @@ async fn the_floor_skips_an_account_whose_credit_buys_too_little_and_says_why() 
     assert_eq!(
         f.h.logs("skipped"),
         [
-            "[TeamClaude] Codex rate-limit reset on \"a\" skipped — natural weekly reset is 1d away, under the 2d minimum (the credit would buy 0.14 of a week)"
+            "[TeamRouter] Codex rate-limit reset on \"a\" skipped — natural weekly reset is 1d away, under the 2d minimum (the credit would buy 0.14 of a week)"
         ]
     );
 }
@@ -1538,7 +1538,7 @@ async fn the_per_day_cap_is_logged_once() {
     assert_eq!(
         f.h.logs("skipped"),
         [
-            "[TeamClaude] Codex rate-limit reset on \"b\" skipped — the daily cap of 1 auto-redemption is reached (1 in the last 24h)"
+            "[TeamRouter] Codex rate-limit reset on \"b\" skipped — the daily cap of 1 auto-redemption is reached (1 in the last 24h)"
         ]
     );
 }

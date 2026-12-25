@@ -534,16 +534,16 @@ async fn a_write_is_logged_with_what_became_of_it() {
     let audit = |i: usize| printed.lines().into_iter().filter(|l| l.contains("] MCP ")).nth(i).unwrap();
     f.refused("set_threshold", json!({"percent": 0})).await;
     f.refused("set_account_priority", json!({"account": "nobody@example.com", "priority": 1})).await;
-    assert!(audit(0).starts_with("[TeamClaude] MCP set_threshold by ci refused ("));
-    assert!(audit(1).starts_with("[TeamClaude] MCP set_account_priority by ci refused ("));
+    assert!(audit(0).starts_with("[TeamRouter] MCP set_threshold by ci refused ("));
+    assert!(audit(1).starts_with("[TeamRouter] MCP set_account_priority by ci refused ("));
     assert!(audit(1).contains("nobody@example.com"));
     f.ok("set_threshold", json!({"percent": 75})).await;
-    assert_eq!(audit(2), "[TeamClaude] MCP set_threshold by ci: {\"percent\":75}");
+    assert_eq!(audit(2), "[TeamRouter] MCP set_threshold by ci: {\"percent\":75}");
     // A name in the config may hold anything, a line break included.
     f.ctx.client = Some("ci\nforged".into());
     f.tools = create_tool_set(Mode::Full, f.ctx.clone());
     f.ok("switch_account", json!({"account": "alice@example.com"})).await;
-    assert_eq!(audit(3), "[TeamClaude] MCP switch_account by ci forged: {\"account\":\"alice@example.com\"}");
+    assert_eq!(audit(3), "[TeamRouter] MCP switch_account by ci forged: {\"account\":\"alice@example.com\"}");
     assert!(printed.lines().iter().all(|l| !l.contains('\n')));
 }
 

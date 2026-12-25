@@ -1,11 +1,11 @@
-//! The managed oxinfer instance (`src/local-ai.js`), which TeamClaude launches, routes requests to and stops.
+//! The managed oxinfer instance (`src/local-ai.js`), which TeamRouter launches, routes requests to and stops.
 //!
 //! - `localAI` in the config (`resolve_local_ai_config`): which oxinfer to run, which models it may load, the image
 //!   model of the MCP `generate_image` tool.
 //! - `LocalAI`: started with the server or by the first request that needs it, on a loopback port the OS picks, with a
 //!   random per-launch key in its environment and `--no-local-admin`. Its idle exit is normal and the next request
 //!   starts it again; a crash is restarted with backoff; a reload that changes the block stops it.
-//! - `serve_local_ai_passthrough`: `/v1/images/*`, `/v1/audio/*` and `/v1/embeddings` on TeamClaude's own port,
+//! - `serve_local_ai_passthrough`: `/v1/images/*`, `/v1/audio/*` and `/v1/embeddings` on TeamRouter's own port,
 //!   behind the proxy's authentication.
 //!
 //! Everything that reaches oxinfer's command line is validated against strict patterns: there are no free-form
@@ -340,8 +340,8 @@ pub fn build_oxinfer_args(cfg: &LocalAIConfig) -> Vec<String> {
     args
 }
 
-/// What oxinfer is given of TeamClaude's environment: enough to find its libraries and caches, and nothing that holds
-/// a secret of TeamClaude's.
+/// What oxinfer is given of TeamRouter's environment: enough to find its libraries and caches, and nothing that holds
+/// a secret of TeamRouter's.
 const ENV_ALLOWLIST: [&str; 18] = [
     "PATH",
     "HOME",
@@ -669,7 +669,7 @@ impl LocalAI {
     pub fn new(options: LocalAIOptions) -> Rc<Self> {
         let home = options.home.unwrap_or_else(|| match &options.config_path {
             Some(path) => local_ai_home(path),
-            None => std::env::current_dir().unwrap_or_default().join("teamclaude-local-ai"),
+            None => std::env::current_dir().unwrap_or_default().join("teamrouter-local-ai"),
         });
         let log = options.log.unwrap_or_else(|| Rc::new(|line| console::log(line)));
         Rc::new(Self {
@@ -735,7 +735,7 @@ impl LocalAI {
             changed
         };
         match &next {
-            Err(err) if changed => self.log(&format!("[TeamClaude] Local AI is off: {}", err.message)),
+            Err(err) if changed => self.log(&format!("[TeamRouter] Local AI is off: {}", err.message)),
             Ok(_) if !changed => return std::future::ready(false).boxed_local(),
             _ => {}
         }
@@ -779,7 +779,7 @@ impl LocalAI {
         let this = self.clone();
         tokio::task::spawn_local(async move {
             if let Err(err) = running.await {
-                this.log(&format!("[TeamClaude] Local AI: {}", safe_line(&err.message, 300)));
+                this.log(&format!("[TeamRouter] Local AI: {}", safe_line(&err.message, 300)));
             }
         });
     }
@@ -897,7 +897,7 @@ impl LocalAI {
             inner.pid.unwrap_or_default()
         };
         let version = resolved.version.filter(|v| !v.is_empty()).map_or_else(String::new, |v| format!(" {v}"));
-        self.log(&format!("[TeamClaude] Local AI: oxinfer{version} running (pid {pid}, port {port})"));
+        self.log(&format!("[TeamRouter] Local AI: oxinfer{version} running (pid {pid}, port {port})"));
         Ok(endpoint)
     }
 
@@ -1032,7 +1032,7 @@ impl LocalAI {
                 return Ok(resolved);
             }
             return Err(unavailable(format!(
-                "the installed oxinfer at {} no longer matches its recorded SHA-256; run `teamclaude local install`",
+                "the installed oxinfer at {} no longer matches its recorded SHA-256; run `teamrouter local install`",
                 resolved.binary.display()
             )));
         }
@@ -1046,12 +1046,12 @@ impl LocalAI {
                 let Some(pick) = pick else { return Err(err) };
                 if !verify_installed(&pick).await {
                     return Err(unavailable(format!(
-                        "the installed oxinfer {} no longer matches its recorded SHA-256; run `teamclaude local install`",
+                        "the installed oxinfer {} no longer matches its recorded SHA-256; run `teamrouter local install`",
                         pick.version
                     )));
                 }
                 self.log(&format!(
-                    "[TeamClaude] Local AI: could not check for oxinfer releases ({}); using installed {}",
+                    "[TeamRouter] Local AI: could not check for oxinfer releases ({}); using installed {}",
                     safe_line(&err.message, 200),
                     pick.version
                 ));
@@ -1101,7 +1101,7 @@ impl LocalAI {
             let minutes = inner.cfg.as_ref().map_or_else(|| "?".into(), |c| js::to_string(c.idle_shutdown_minutes));
             drop(inner);
             self.log(&format!(
-                "[TeamClaude] Local AI: oxinfer stopped after {minutes} idle minutes; the next local request starts it again"
+                "[TeamRouter] Local AI: oxinfer stopped after {minutes} idle minutes; the next local request starts it again"
             ));
             return;
         }
@@ -1125,7 +1125,7 @@ impl LocalAI {
             (delay, restart && inner.cfg.as_ref().is_some_and(|c| c.enabled))
         };
         self.log(&format!(
-            "[TeamClaude] Local AI: {message}; {} in {}s",
+            "[TeamRouter] Local AI: {message}; {} in {}s",
             if restart { "restarting" } else { "retrying" },
             js::to_string(js::round(delay / 1000.0))
         ));

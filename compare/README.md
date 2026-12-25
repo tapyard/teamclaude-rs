@@ -5,7 +5,7 @@ and against the built program, records everything that came out, and shows the d
 Node 26 and an ordinary Linux with `unshare`, `ip` and `script`.
 
 ```sh
-node compare/run.mjs                          # the original against target/release/teamclaude
+node compare/run.mjs                          # the original against target/release/teamrouter
 node compare/run.mjs --rust <path>            # against another file
 node compare/run.mjs --against node           # the original against itself: there must be no differences
 node compare/run.mjs --scenario 'refresh*,429/quota-5h'
@@ -100,6 +100,15 @@ scenario('refresh/my-case', { about: 'one line for --list' }, async (t, p) => {
   happen. If that is intended, list the steps in `expected`.
 - Check a new scenario with `--only node --print`, then `--against node --repeat 3`.
 
+## The way from 0.1.0
+
+`upgrade.mjs` runs the published program of 0.1.0 in the same closed world and takes it through the last version of `teamclaude-rs` to a
+later `teamrouter-rs`, with the archives and packages of a release and a GitHub that redirects the renamed repository:
+
+```sh
+node compare/upgrade.mjs <program of 0.1.0> <directory of scripts/release-binaries.sh, with both .crate files> <a later program>
+```
+
 ## Time
 
 A defect that shows after half a minute of work is invisible to a two-second scenario. What the server does by the clock, and
@@ -139,6 +148,15 @@ Only what cannot match between two runs is replaced; the full list is `--rules`.
   in concurrent scenarios.
 - Headers: case and order of names, `Date`, `Connection: keep-alive`. `Content-Length` is checked against the body instead of
   being compared.
+- **The name.** The port has been called TeamRouter since 0.2.0, the original is TeamClaude. In sentences of the original (its output,
+  log lines, texts in answers, help) the name is replaced by the port's before comparing: `TeamClaude` as a word, `teamclaude` in
+  front of a command or as a word of a sentence, `TEAMCLAUDE_…` as the name of a variable (`renamedText` in `normalize.mjs`). What
+  the name is only a part of is never touched, so a difference there is reported: routes (`/teamclaude/…`), headers
+  (`x-teamclaude-…`), file, unit and package names, JSON keys, error codes, values that are nothing but the name, and everything sent to
+  a provider or to another program. Where the port differs in those on purpose, `allowed.json` has an entry for the exact lines and
+  [differences.md](../docs/differences.md) a row ("The name…").
+- A scenario marked `fresh: true` starts without a config. The one the port makes is `teamrouter.json`; there, and only there,
+  `.config/teamclaude.json` of the original's record reads the same, so that the contents are compared.
 - Node stack frames are removed, the message above them stays. The path to the program itself is written as `<exec>`.
 
 The order of JSON keys, the way it is printed (on one line or indented), file permissions and message texts are compared.

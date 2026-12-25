@@ -11,18 +11,19 @@ use crate::callback_auth::{
 use crate::claude_env::valid_port;
 use crate::clock::{self, with_timeout};
 use crate::config::{load_config, load_or_create_config};
+use crate::control_client::control_fetch;
 use crate::error::{Error, Result};
 use crate::js::{self, truthy};
 use crate::login_flow::{Lines, PasteInput, is_remote_session, open_browser};
 use crate::safe_text::sanitize_text;
-use crate::transport::fetch::{FetchOptions, fetch};
+use crate::transport::fetch::FetchOptions;
 use crate::{console_error, console_log};
 
 const CALLBACK_USAGE: [&str; 4] = [
-    "Usage: teamclaude callback login [--no-browser] [--force]   Sign this install in to callback.net",
-    "       teamclaude callback status                            Show who is signed in",
-    "       teamclaude callback sync                              Reconcile the running server with the credential store now",
-    "       teamclaude callback logout                            Revoke the session and forget it",
+    "Usage: teamrouter callback login [--no-browser] [--force]   Sign this install in to callback.net",
+    "       teamrouter callback status                            Show who is signed in",
+    "       teamrouter callback sync                              Reconcile the running server with the credential store now",
+    "       teamrouter callback logout                            Revoke the session and forget it",
 ];
 
 /// `Name <email>`, whichever parts the profile has.
@@ -90,7 +91,7 @@ async fn login(args: &Args) -> Result<i32> {
         match callback_whoami(&CallOptions::default()).await {
             Ok(me) => {
                 console_log!("Already signed in to callback.net as {}.", describe_callback_user(&me));
-                console_log!("Run `teamclaude callback logout` first, or pass --force to sign in again.");
+                console_log!("Run `teamrouter callback logout` first, or pass --force to sign in again.");
                 return Ok(0);
             }
             // A session the server no longer honours is replaced; anything else is no reason to throw a working
@@ -151,9 +152,9 @@ async fn status() -> Result<i32> {
         }
         Err(err) if login_required(&err) => {
             if load_callback_token()?.is_some() {
-                console_error!("The callback.net session has expired. Run `teamclaude callback login`.");
+                console_error!("The callback.net session has expired. Run `teamrouter callback login`.");
             } else {
-                console_error!("Not signed in to callback.net. Run `teamclaude callback login`.");
+                console_error!("Not signed in to callback.net. Run `teamrouter callback login`.");
             }
         }
         Err(err) => console_error!("Could not reach callback.net: {}", message_of(&err)),
@@ -189,7 +190,7 @@ async fn sync() -> Result<i32> {
     }
     notify_server(&config).await;
     // The reload hands the pass off without waiting for it, so status is read after the pass has had its time.
-    let url = format!("http://localhost:{}/teamclaude/status", js::string_of(port));
+    let base = format!("http://localhost:{}", js::string_of(port));
     let key = config["proxy"].get("apiKey").map_or_else(|| "undefined".into(), js::string_of);
     let mut status = Value::Null;
     for _ in 0..20 {
@@ -198,7 +199,7 @@ async fn sync() -> Result<i32> {
             break;
         }
         clock::sleep(500.0).await;
-        status = read_status(&url, &key).await.unwrap_or(Value::Null);
+        status = read_status(&base, &key).await.unwrap_or(Value::Null);
     }
     let synced = &status["callbackSync"];
     if !truthy(synced) {
@@ -224,8 +225,8 @@ async fn sync() -> Result<i32> {
     Ok(0)
 }
 
-async fn read_status(url: &str, key: &str) -> Option<Value> {
+async fn read_status(base: &str, key: &str) -> Option<Value> {
     let options = FetchOptions { headers: [("x-api-key", key)].into(), ..FetchOptions::default() };
-    let exchange = async { fetch(url, options).await?.json().await };
+    let exchange = async { control_fetch(base, "/status", options).await?.json().await };
     with_timeout(5_000.0, exchange).await?.ok()
 }

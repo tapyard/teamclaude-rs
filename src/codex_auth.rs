@@ -334,7 +334,7 @@ pub async fn start_codex_login(options: CodexLoginOptions) -> CodexLogin {
     CodexLogin { url, listening, listen_error: error, submit, settled, credentials }
 }
 
-/// `teamclaude login --codex`. The browser is opened unless `no_browser` says not to. On a terminal the address the
+/// `teamrouter login --codex`. The browser is opened unless `no_browser` says not to. On a terminal the address the
 /// browser lands on can be pasted as well, which also keeps the login going when port 1455 is taken; without one a
 /// taken port ends it, since nothing else could complete it.
 pub async fn login_codex(no_browser: bool, routing: Option<RoutingProxy>, input: PasteInput) -> Result<Value> {

@@ -9,6 +9,7 @@ use std::rc::Rc;
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{Map, Value};
 
+use crate::brand::header_names;
 use crate::clock;
 use crate::js::value::number;
 use crate::js::{self, truthy};
@@ -303,7 +304,9 @@ fn configured_dimensions(proxy_config: &Value) -> impl Iterator<Item = (&str, St
 pub fn resolve_usage_dimensions(proxy_config: &Value, headers: &Headers) -> Vec<Dimension> {
     configured_dimensions(proxy_config)
         .filter_map(|(name, header)| {
-            let value = sanitize_usage_dimension_value(&headers.get_all(&header).join(", "))?;
+            // A header of ours may come under either name, whichever the config has.
+            let received = header_names(&header).into_iter().find(|header| headers.contains(header)).unwrap_or(header);
+            let value = sanitize_usage_dimension_value(&headers.get_all(&received).join(", "))?;
             Some(Dimension { name: name.to_string(), key: value })
         })
         .collect()
@@ -311,7 +314,7 @@ pub fn resolve_usage_dimensions(proxy_config: &Value, headers: &Headers) -> Vec<
 
 /// The header names configured as dimensions, lowercased: stripped before forwarding upstream.
 pub fn usage_dimension_header_names(proxy_config: &Value) -> IndexSet<String> {
-    configured_dimensions(proxy_config).map(|(_, header)| header).collect()
+    configured_dimensions(proxy_config).flat_map(|(_, header)| header_names(&header)).collect()
 }
 
 /// Where one request's usage is booked: its client and its dimensions.

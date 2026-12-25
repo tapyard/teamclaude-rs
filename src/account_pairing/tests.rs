@@ -581,7 +581,7 @@ async fn a_save_that_meets_another_credential_keeps_it_and_hands_it_over() {
     assert_eq!(
         *f.log.borrow(),
         [format!(
-            "[TeamClaude] Refreshed token for \"a\" not saved: its row in {} now holds a different credential (signed in or imported again?), which is kept",
+            "[TeamRouter] Refreshed token for \"a\" not saved: its row in {} now holds a different credential (signed in or imported again?), which is kept",
             get_config_path().display()
         )]
     );
@@ -591,7 +591,7 @@ async fn a_save_that_meets_another_credential_keeps_it_and_hands_it_over() {
     // Nothing is known of a second one: then the file is read again.
     f.persistence.superseded(&account);
     eventually("the failed reload to be said", || f.log.borrow().len() == 2).await;
-    assert_eq!(f.log.borrow()[1], "[TeamClaude] Reload after a superseded refresh failed: no such luck");
+    assert_eq!(f.log.borrow()[1], "[TeamRouter] Reload after a superseded refresh failed: no such luck");
     assert_eq!((f.reloads.get(), f.pool.updated.borrow().len()), (1, 1));
 }
 
@@ -610,7 +610,7 @@ async fn without_a_row_the_pair_is_kept_and_retried_until_the_account_leaves() {
     assert_eq!(f.persistence.writer.pending_keys(), std::slice::from_ref(&account));
     let said = f.log.borrow().clone();
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].starts_with("[TeamClaude] ERROR: the refreshed token of \"a\" cannot be saved: no row in "));
+    assert!(said[0].starts_with("[TeamRouter] ERROR: the refreshed token of \"a\" cannot be saved: no row in "));
     f.pool.accounts.borrow_mut().retain(|a| *a != account);
     f.retry.borrow().open();
     assert_eq!(within("the drop", write.last).await, WriteOutcome::Superseded);

@@ -31,7 +31,7 @@ impl RawResponse {
     }
 
     pub fn json(&self) -> serde_json::Value {
-        teamclaude::js::parse_bytes(&self.body).unwrap_or_else(|e| panic!("{}: {}", e.message, self.text()))
+        teamrouter::js::parse_bytes(&self.body).unwrap_or_else(|e| panic!("{}: {}", e.message, self.text()))
     }
 }
 
@@ -195,5 +195,5 @@ pub async fn get(port: u16, path: &str, headers: &[(&str, &str)]) -> RawResponse
 pub async fn post(port: u16, path: &str, headers: &[(&str, &str)], body: &serde_json::Value) -> RawResponse {
     let mut all = vec![("content-type", "application/json")];
     all.extend_from_slice(headers);
-    send(port, "POST", path, &all, teamclaude::js::stringify(body).as_bytes()).await.expect("an answer")
+    send(port, "POST", path, &all, teamrouter::js::stringify(body).as_bytes()).await.expect("an answer")
 }

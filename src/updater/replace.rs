@@ -17,9 +17,11 @@ use crate::error::{Error, Result, errno_code};
 use crate::{clock, crypto, oxinfer_install};
 
 /// The program inside an archive.
-const PROGRAM: &str = "teamclaude";
+const PROGRAM: &str = "teamrouter";
 const PROGRAM_LIMITS: Limits = Limits { max_entry_bytes: 256 * 1024 * 1024, max_total_bytes: 512 * 1024 * 1024 };
-const WORK_PREFIX: &str = ".teamclaude-update-";
+const WORK_PREFIX: &str = ".teamrouter-update-";
+/// The same up to 0.1.0, which may have been killed over it.
+const LEGACY_WORK_PREFIX: &str = ".teamclaude-update-";
 /// Of the index, when somebody waits for the answer.
 pub const INDEX_TIMEOUT_MS: f64 = 15_000.0;
 const VERSION_TIMEOUT_MS: f64 = 15_000.0;
@@ -51,7 +53,7 @@ impl Workplace {
             let code = errno_code(err);
             match code {
                 "EACCES" | "EPERM" => Error::new(format!(
-                    "{} is not writable for this user; run: sudo teamclaude update",
+                    "{} is not writable for this user; run: sudo teamrouter update",
                     parent.display()
                 )),
                 "EROFS" => Error::new(format!("{} is on a read-only filesystem", parent.display())),
@@ -81,7 +83,9 @@ impl Drop for Workplace {
 /// What an update that was killed left behind. Called under the lock.
 fn sweep(parent: &Path) {
     for entry in std::fs::read_dir(parent).into_iter().flatten().flatten() {
-        if entry.file_name().to_string_lossy().starts_with(WORK_PREFIX) && entry.file_type().is_ok_and(|t| t.is_dir()) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let ours = name.starts_with(WORK_PREFIX) || name.starts_with(LEGACY_WORK_PREFIX);
+        if ours && entry.file_type().is_ok_and(|t| t.is_dir()) {
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
@@ -135,7 +139,7 @@ pub async fn install_prebuilt(sources: &Sources, program: &Path, current: &str, 
     let old = std::fs::metadata(program).map_err(|err| Error::fs("stat", program, &err))?;
     let user = rustix::process::geteuid();
     if !user.is_root() && old.uid() != user.as_raw() {
-        return Err(Error::new(format!("{} belongs to another user; run: sudo teamclaude update", program.display())));
+        return Err(Error::new(format!("{} belongs to another user; run: sudo teamrouter update", program.display())));
     }
     let work = Workplace::beside(program)?;
     // A server that has been up for long is older than the file it was started from.
@@ -210,7 +214,7 @@ fn keep_capabilities(from: &Path, to: &Path) -> Result<()> {
     rustix::fs::setxattr(to, NAME, value.get(..length).unwrap_or_default(), rustix::fs::XattrFlags::empty()).map_err(
         |_| {
             Error::new(format!(
-                "only root can carry over the capabilities of {}; run: sudo teamclaude update",
+                "only root can carry over the capabilities of {}; run: sudo teamrouter update",
                 from.display()
             ))
         },

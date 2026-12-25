@@ -3,7 +3,7 @@
 #
 #   scripts/check-image.sh [prebuilt] [source]      default: both
 #
-# TC_BINARY    the static binary for `prebuilt`; default target/x86_64-unknown-linux-musl/release/teamclaude of this
+# TC_BINARY    the static binary for `prebuilt`; default target/x86_64-unknown-linux-musl/release/teamrouter of this
 #              checkout, else of the main one (scripts/build-release.sh makes it)
 # TC_PODMAN_ROOT, TC_PODMAN_RUNROOT   podman's own storage; default tmp/podman/root and /tmp/tc-podman-run
 # TC_KEEP=1    keep the storage and the images afterwards
@@ -85,7 +85,7 @@ checkout() {
 prebuilt_context() {
   local binary=${TC_BINARY:-}
   if [ -z "$binary" ]; then
-    local rel=target/x86_64-unknown-linux-musl/release/teamclaude
+    local rel=target/x86_64-unknown-linux-musl/release/teamrouter
     binary=$root/$rel
     [ -x "$binary" ] || binary=$main/$rel
   fi
@@ -94,7 +94,7 @@ prebuilt_context() {
   checkout "$work/ctx-prebuilt"
   local out=$work/ctx-prebuilt/target/x86_64-unknown-linux-musl/release
   mkdir -p "$out"
-  cp "$binary" "$out/teamclaude"
+  cp "$binary" "$out/teamrouter"
 }
 
 build_image() { # build_image <tag> <context> <podman build options…>
@@ -112,10 +112,10 @@ check_context() {
   local ctx=$work/ctx-ignore
   checkout "$ctx"
   mkdir -p "$ctx/target/x86_64-unknown-linux-musl/release" "$ctx/target/debug" "$ctx/tmp" "$ctx/data"
-  echo x >"$ctx/target/x86_64-unknown-linux-musl/release/teamclaude"
-  echo x >"$ctx/target/x86_64-unknown-linux-musl/release/teamclaude.d"
-  echo x >"$ctx/target/debug/teamclaude"
-  for secret in config.json teamclaude.json data/teamclaude.json .env tmp/token teamclaude-ca.pem teamclaude-leaf.key; do
+  echo x >"$ctx/target/x86_64-unknown-linux-musl/release/teamrouter"
+  echo x >"$ctx/target/x86_64-unknown-linux-musl/release/teamrouter.d"
+  echo x >"$ctx/target/debug/teamrouter"
+  for secret in config.json teamrouter.json data/teamclaude.json .env tmp/token teamclaude-ca.pem teamclaude-leaf.key; do
     echo secret >"$ctx/$secret"
   done
   printf 'FROM docker.io/library/alpine:3.25\nCOPY . /ctx\n' >"$work/Containerfile.context"
@@ -128,14 +128,14 @@ check_context() {
   wanted=$(printf '%s\n' ./Cargo.lock ./Cargo.toml ./LICENSE ./docker-entrypoint.sh)
   expect "the context holds only what the Dockerfile copies" "$wanted" "$got"
   local path
-  for path in target/x86_64-unknown-linux-musl/release/teamclaude target/x86_64-unknown-linux-musl/release/teamclaude.d \
-    target/debug/teamclaude config.json teamclaude.json data/teamclaude.json .env tmp/token teamclaude-ca.pem \
+  for path in target/x86_64-unknown-linux-musl/release/teamrouter target/x86_64-unknown-linux-musl/release/teamrouter.d \
+    target/debug/teamrouter config.json teamrouter.json data/teamclaude.json .env tmp/token teamclaude-ca.pem \
     teamclaude-leaf.key; do
     printf 'FROM scratch\nCOPY %s /x\n' "$path" >"$work/Containerfile.context"
     local code
     code=$(status_of pm build --http-proxy=false -f "$work/Containerfile.context" "$ctx")
     case $path in
-      */release/teamclaude) expect "the prebuilt binary can be copied" 0 "$code" ;;
+      */release/teamrouter) expect "the prebuilt binary can be copied" 0 "$code" ;;
       *) if [ "$code" != 0 ]; then ok "$path cannot be copied"; else bad "$path is in the context"; fi ;;
     esac
   done
@@ -151,14 +151,14 @@ check_context() {
 data() {
   local dir=$work/data/$image_kind-$1
   mkdir -p "$dir"
-  cat >"$dir/teamclaude.json" <<EOF
+  cat >"$dir/teamrouter.json" <<EOF
 {"proxy":{"port":$3,"apiKey":"$key"$4},
  "upstream":"http://127.0.0.1:9",
  "accounts":[{"name":"fake-one","type":"apikey","apiKey":"sk-ant-api03-fake-one"},
              {"name":"fake-two","type":"apikey","apiKey":"sk-ant-api03-fake-two"}]}
 EOF
-  chmod 600 "$dir/teamclaude.json"
-  if [ -n "$2" ]; then own "$dir/teamclaude.json" "$2"; fi
+  chmod 600 "$dir/teamrouter.json"
+  if [ -n "$2" ]; then own "$dir/teamrouter.json" "$2"; fi
   echo "$dir"
 }
 # own <path> <uid:gid> as the container sees them
@@ -198,7 +198,7 @@ hc() { status_of pm exec "$1" /bin/sh -c "$healthcheck"; }
 health_run() { status_of pm healthcheck run "$1"; }
 health_status() { pm inspect "$1" --format '{{.State.Health.Status}}'; }
 server_ids() { # "uid:gid" of the server process, real ids
-  pm exec "$1" sh -c 'p=$(pidof teamclaude); awk "/^Uid:/{u=\$2} /^Gid:/{g=\$2} END{print u \":\" g}" /proc/$p/status'
+  pm exec "$1" sh -c 'p=$(pidof teamrouter); awk "/^Uid:/{u=\$2} /^Gid:/{g=\$2} END{print u \":\" g}" /proc/$p/status'
 }
 stop_and_exit_code() {
   pm stop -t 20 "$1" >/dev/null
@@ -221,22 +221,22 @@ check_metadata() {
   echo "== $image_kind: image"
   healthcheck=$(pm image inspect "$image" --format '{{index .HealthCheck.Test 1}}')
   expect "the healthcheck is a shell command" CMD-SHELL "$(pm image inspect "$image" --format '{{index .HealthCheck.Test 0}}')"
-  contains "it tests for a config first" '[ -s "${TEAMCLAUDE_CONFIG:-/data/teamclaude.json}" ]' "$healthcheck"
-  contains "and asks the program itself" 'teamclaude status --json' "$healthcheck"
+  contains "it tests for a config first" '[ -s "$c" ] && teamrouter' "$healthcheck"
+  contains "and asks the program itself" 'teamrouter status --json' "$healthcheck"
   expect "interval, timeout, start period, retries" "30s 5s 10s 3" \
     "$(pm image inspect "$image" --format '{{.HealthCheck.Interval}} {{.HealthCheck.Timeout}} {{.HealthCheck.StartPeriod}} {{.HealthCheck.Retries}}')"
-  expect "entrypoint and command" "[docker-entrypoint.sh teamclaude] [server --headless]" \
+  expect "entrypoint and command" "[docker-entrypoint.sh teamrouter] [server --headless]" \
     "$(pm image inspect "$image" --format '{{.Config.Entrypoint}} {{.Config.Cmd}}')"
   local env
   env=$(pm image inspect "$image" --format '{{range .Config.Env}}{{println .}}{{end}}')
   contains "self-update is off" 'TEAMCLAUDE_DISABLE_AUTOUPDATE=1' "$env"
-  contains "the config is under /data" 'TEAMCLAUDE_CONFIG=/data/teamclaude.json' "$env"
+  case "$env" in *_CONFIG=*) bad "the entrypoint finds the config: $env" ;; *) ok "the entrypoint finds the config" ;; esac
   contains "it listens beyond loopback" 'TEAMCLAUDE_HOST=0.0.0.0' "$env"
   case "$env" in *CARGO*) bad "build settings stay in the build stage: $env" ;; *) ok "build settings stay in the build stage" ;; esac
   contains "port 3456 is exposed" '3456/tcp' "$(pm image inspect "$image" --format '{{.Config.ExposedPorts}}')"
   expect "the program's version" "$version" \
-    "$(pm run --rm --network none --entrypoint /usr/local/libexec/teamclaude "$image" version | head -1)"
-  pm run --rm --network none --entrypoint cat "$image" /usr/local/libexec/teamclaude >"$work/binary"
+    "$(pm run --rm --network none --entrypoint /usr/local/libexec/teamrouter "$image" version | head -1)"
+  pm run --rm --network none --entrypoint cat "$image" /usr/local/libexec/teamrouter >"$work/binary"
   contains "the binary is static" 'static' "$(file -b "$work/binary")"
   contains "no node in the image" 'no node' "$(pm run --rm --network none --entrypoint sh "$image" -c 'command -v node || echo no node')"
 }
@@ -259,7 +259,7 @@ check_healthcheck() {
   start trust "$dir"
   listening trust 3456
   contains "trustLoopback=false: loopback without the key is refused" '401' \
-    "$(pm exec trust wget -q -O /dev/null http://127.0.0.1:3456/teamclaude/status 2>&1 || true)"
+    "$(pm exec trust wget -q -O /dev/null http://127.0.0.1:3456/teamrouter/status 2>&1 || true)"
   healthy trust "trustLoopback=false"
 
   dir=$(data proxied "" 3456 ',"trustLoopback":false')
@@ -273,9 +273,9 @@ check_healthcheck() {
   idle missing "$work/data/$image_kind-missing"
   unhealthy missing "no config"
   expect "no config: the healthcheck made none" "" "$(pm exec missing ls -A /data)"
-  pm exec missing sh -c ': > /data/teamclaude.json'
+  pm exec missing sh -c ': > /data/teamrouter.json'
   unhealthy missing "empty config"
-  expect "empty config: still empty" 0 "$(pm exec missing stat -c %s /data/teamclaude.json)"
+  expect "empty config: still empty" 0 "$(pm exec missing stat -c %s /data/teamrouter.json)"
 
   dir=$(data dead "" 3456 "")
   idle dead "$dir"
@@ -287,14 +287,14 @@ check_healthcheck() {
 check_key_on_no_command_line() {
   echo "== $image_kind: the key is on no command line"
   local server
-  server=$(pm exec default pidof teamclaude)
+  server=$(pm exec default pidof teamrouter)
   pm exec default kill -STOP "$server"
   # podman prints the check's verdict; only the exit code is wanted.
   status_of pm healthcheck run default >"$work/hung.code" &
   local runner=$!
   # The pattern is split so that this shell's own command line does not match it.
   pm exec default sh -c '
-    pattern="libexec/team""claude status --json"
+    pattern="libexec/team""router status --json"
     i=0
     while [ $i -lt 400 ]; do
       all=$(for f in /proc/[0-9]*/cmdline; do tr "\0" " " < "$f" 2>/dev/null; echo; done)
@@ -305,7 +305,7 @@ check_key_on_no_command_line() {
   ps -e -ww -o args= >"$work/host.cmdlines"
   wait "$runner"
   pm exec default kill -CONT "$server"
-  contains "the check was seen running in the container" 'libexec/teamclaude status --json' "$(cat "$work/inside.cmdlines")"
+  contains "the check was seen running in the container" 'libexec/teamrouter status --json' "$(cat "$work/inside.cmdlines")"
   contains "and podman running it on the host" 'healthcheck run default' "$(cat "$work/host.cmdlines")"
   expect "no command line in the container holds the key" 0 "$(grep -c -F -f "$work/key" "$work/inside.cmdlines" || true)"
   expect "no command line on the host holds the key" 0 "$(grep -c -F -f "$work/key" "$work/host.cmdlines" || true)"
@@ -319,7 +319,7 @@ check_key_on_no_command_line() {
   pm rm default >/dev/null
 }
 
-# started_as <data dir> [podman run options…]: what the entrypoint logs for `teamclaude version`.
+# started_as <data dir> [podman run options…]: what the entrypoint logs for `teamrouter version`.
 started_as() {
   local dir=$1
   shift
@@ -332,7 +332,7 @@ check_users() {
 
   dir=$(data owner 4242:4343 3456 "")
   log=$(started_as "$dir")
-  contains "the config's owner" 'starting as uid=4242 gid=4343 home=/data config=/data/teamclaude.json' "$log"
+  contains "the config's owner" 'starting as uid=4242 gid=4343 home=/data config=/data/teamrouter.json' "$log"
   start owner "$dir"
   listening owner 3456
   expect "the server runs as the config's owner" 4242:4343 "$(server_ids owner)"
@@ -342,34 +342,34 @@ check_users() {
 
   # docker exec comes in as root: the program has to drop to the server's user, or its saves lock the server out.
   local json
-  json=$(pm exec owner teamclaude status --json)
+  json=$(pm exec owner teamrouter status --json)
   if printf '%s' "$json" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if "fake-two" in json.dumps(d) else 1)'; then
     ok "docker exec … status --json is clean JSON"
   else
     bad "docker exec … status --json: $json"
   fi
-  expect "the config before a change" "4242:4343 600" "$(owner_of "$dir/teamclaude.json")"
+  expect "the config before a change" "4242:4343 600" "$(owner_of "$dir/teamrouter.json")"
   local before after
-  before=$(pm unshare stat -c %i "$dir/teamclaude.json")
-  expect "docker exec … priority succeeds" 0 "$(status_of pm exec owner teamclaude priority fake-two 7)"
-  after=$(pm unshare stat -c %i "$dir/teamclaude.json")
+  before=$(pm unshare stat -c %i "$dir/teamrouter.json")
+  expect "docker exec … priority succeeds" 0 "$(status_of pm exec owner teamrouter priority fake-two 7)"
+  after=$(pm unshare stat -c %i "$dir/teamrouter.json")
   if [ "$before" != "$after" ]; then ok "the save replaced the file"; else bad "the save did not replace the file"; fi
-  expect "the config keeps its owner and mode" "4242:4343 600" "$(owner_of "$dir/teamclaude.json")"
-  contains "the change is in the file" '"priority": 7' "$(pm unshare cat "$dir/teamclaude.json")"
+  expect "the config keeps its owner and mode" "4242:4343 600" "$(owner_of "$dir/teamrouter.json")"
+  contains "the change is in the file" '"priority": 7' "$(pm unshare cat "$dir/teamrouter.json")"
   expect "nothing in /data belongs to root" "" "$(pm exec owner find /data -user 0)"
   healthy owner "after the change"
   expect "SIGTERM ends it with 0" 0 "$(stop_and_exit_code owner)"
   pm rm owner >/dev/null
 
-  contains "TEAMCLAUDE_UID outranks the owner" 'starting as uid=1234 gid=1234 ' "$(started_as "$dir" -e TEAMCLAUDE_UID=1234)"
-  contains "TEAMCLAUDE_GID goes with it" 'starting as uid=1234 gid=55 ' \
-    "$(started_as "$dir" -e TEAMCLAUDE_UID=1234 -e TEAMCLAUDE_GID=55)"
-  contains "TEAMCLAUDE_GID alone says nothing" 'starting as uid=4242 gid=4343 ' "$(started_as "$dir" -e TEAMCLAUDE_GID=55)"
+  contains "TEAMROUTER_UID outranks the owner" 'starting as uid=1234 gid=1234 ' "$(started_as "$dir" -e TEAMROUTER_UID=1234)"
+  contains "TEAMROUTER_GID goes with it" 'starting as uid=1234 gid=55 ' \
+    "$(started_as "$dir" -e TEAMROUTER_UID=1234 -e TEAMROUTER_GID=55)"
+  contains "TEAMROUTER_GID alone says nothing" 'starting as uid=4242 gid=4343 ' "$(started_as "$dir" -e TEAMROUTER_GID=55)"
 
   # Uid 1000 with another group: a user name would have brought group 1000 from /etc/passwd.
   dir=$(data group 1000:1000 3456 "")
-  own "$dir/teamclaude.json" 1000:55
-  start group "$dir" -e TEAMCLAUDE_UID=1000 -e TEAMCLAUDE_GID=55
+  own "$dir/teamrouter.json" 1000:55
+  start group "$dir" -e TEAMROUTER_UID=1000 -e TEAMROUTER_GID=55
   listening group 3456
   expect "the server has the given group" 1000:55 "$(server_ids group)"
   pm rm -f -t 0 group >/dev/null
@@ -385,7 +385,7 @@ check_users() {
   expect "and /data is given to 1000" "1000:1000 755" "$(owner_of "$dir")"
 
   dir=$(data asroot "" 3456 "")
-  start asroot "$dir" -e TEAMCLAUDE_UID=0
+  start asroot "$dir" -e TEAMROUTER_UID=0
   listening asroot 3456
   contains "uid 0 is said to be root" 'warning: running as root' "$(pm logs asroot 2>&1)"
   expect "and runs as root" 0:0 "$(server_ids asroot)"
@@ -399,19 +399,46 @@ check_users() {
   listening user 3456
   expect "--user: the server runs as that user" 1234:1234 "$(server_ids user)"
   expect "--user: tini is PID 1" tini "$(pm exec user cat /proc/1/comm)"
-  contains "--user: the log is there" 'TeamClaude Proxy' "$(pm logs user 2>&1)"
+  contains "--user: the log is there" 'TeamRouter Proxy' "$(pm logs user 2>&1)"
   case "$(pm logs user 2>&1)" in *'starting as'*) bad "--user: the entrypoint still picked a user" ;; *) ok "--user: no user is picked" ;; esac
   healthy user "--user"
-  expect "--user: docker exec … priority succeeds" 0 "$(status_of pm exec user teamclaude priority fake-two 3)"
-  expect "--user: the config keeps its owner and mode" "1234:1234 600" "$(owner_of "$dir/teamclaude.json")"
+  expect "--user: docker exec … priority succeeds" 0 "$(status_of pm exec user teamrouter priority fake-two 3)"
+  expect "--user: the config keeps its owner and mode" "1234:1234 600" "$(owner_of "$dir/teamrouter.json")"
   expect "--user: SIGTERM ends it with 0" 0 "$(stop_and_exit_code user)"
   pm rm user >/dev/null
 
   # A mount of the single file cannot be saved (EBUSY); the entrypoint says so at the start.
   dir=$(data single "" 3456 "")
   local warning
-  warning=$(pm run --rm --network none -v "$dir/teamclaude.json:/data/teamclaude.json" "$image" version 2>&1)
+  warning=$(pm run --rm --network none -v "$dir/teamrouter.json:/data/teamrouter.json" "$image" version 2>&1)
   contains "a config mounted as a single file is warned about" 'is mounted as a single file and cannot be saved' "$warning"
+}
+
+# What an image of 0.1.0 left in /data, how it was started, and the command scripts have for it.
+check_old_names() {
+  echo "== $image_kind: the names up to 0.1.0"
+  local dir log
+  dir=$(data older 4242:4343 3456 "")
+  pm unshare mv "$dir/teamrouter.json" "$dir/teamclaude.json"
+  log=$(started_as "$dir")
+  contains "an existing teamclaude.json is used" 'starting as uid=4242 gid=4343 home=/data config=/data/teamclaude.json' "$log"
+  start older "$dir"
+  listening older 3456
+  healthy older "a config of the old name"
+  expect "docker exec … teamclaude priority succeeds" 0 "$(status_of pm exec older teamclaude priority fake-two 7)"
+  expect "the old config keeps its owner and mode" "4242:4343 600" "$(owner_of "$dir/teamclaude.json")"
+  contains "the change is in that file" '"priority": 7' "$(pm unshare cat "$dir/teamclaude.json")"
+  expect "SIGTERM ends it with 0" 0 "$(stop_and_exit_code older)"
+  expect "and there is no file of the new name" "" "$(pm unshare sh -c 'ls "$1" | grep teamrouter || true' sh "$dir")"
+  pm rm older >/dev/null
+  contains "the old variables still count" 'starting as uid=1234 gid=55 ' \
+    "$(started_as "$dir" -e TEAMCLAUDE_UID=1234 -e TEAMCLAUDE_GID=55)"
+  contains "TEAMCLAUDE_CONFIG names the config" 'config=/data/other.json' \
+    "$(started_as "$dir" -e TEAMCLAUDE_CONFIG=/data/other.json)"
+  start older "$dir" -e TEAMCLAUDE_HOST=127.0.0.1
+  listening older 3456
+  expect "TEAMCLAUDE_HOST outranks the image's own" 1 "$(pm exec older sh -c 'grep -c " 0100007F:0D80 .* 0A" /proc/net/tcp')"
+  pm rm -f -t 0 older >/dev/null
 }
 
 # ---- main -----------------------------------------------------------------------------------------------------------
@@ -431,7 +458,7 @@ for image_kind in "${ways[@]}"; do
       # A clean checkout: no target/, so the `prebuilt` stage must not be built.
       checkout "$work/ctx-source"
       build_image "$image" "$work/ctx-source" --build-arg CARGO_BUILD_JOBS=2
-      grep -E 'Compiling teamclaude|Finished' "$work/build.log" | tail -2 || true
+      grep -E 'Compiling teamrouter|Finished' "$work/build.log" | tail -2 || true
       ;;
     *)
       echo "unknown way: $image_kind" >&2
@@ -442,6 +469,7 @@ for image_kind in "${ways[@]}"; do
   check_healthcheck
   check_key_on_no_command_line
   check_users
+  check_old_names
 done
 
 echo "$passes passed, $failures failed"

@@ -35,11 +35,15 @@ pub(super) fn probe_hook(pid: i32) {
     }
 }
 
+/// The sample's case, but for the first lines: what a fresh installation gets has the new name since 0.2.0.
 // js: brand-rename.test.js:52
 #[test]
 fn the_config_path_prefers_the_variables_then_a_renamed_file_that_exists() {
     let dir = TempDir::new();
     let _env = env::scoped(&[("XDG_CONFIG_HOME", Some(&dir.path().to_string_lossy()))]);
+    assert_eq!(get_config_path(), dir.join("teamrouter.json"));
+    assert_eq!(get_state_path(), dir.join("teamrouter.state.json"));
+    dir.write("teamclaude.json", "{}");
     assert_eq!(get_config_path(), dir.join("teamclaude.json"));
     assert_eq!(get_state_path(), dir.join("teamclaude.state.json"));
     dir.write("teamrouter.json", "{}");
@@ -50,6 +54,93 @@ fn the_config_path_prefers_the_variables_then_a_renamed_file_that_exists() {
     let _new = env::scoped(&[("TEAMROUTER_CONFIG", Some("/explicit/new.json"))]);
     assert_eq!(get_config_path(), PathBuf::from("/explicit/new.json"));
     assert_eq!(get_crash_log_path(), PathBuf::from("/explicit/new-crash.log"));
+}
+
+/// A home directory without `XDG_CONFIG_HOME`, and a link of the old name to a disk that is not there: a new config beside it would
+/// hide the real one once the disk is back.
+#[test]
+fn an_old_config_is_found_in_the_home_directory_and_behind_a_link_that_leads_nowhere() {
+    let dir = TempDir::new();
+    let _env = env::scoped(&[("XDG_CONFIG_HOME", None), ("HOME", Some(&dir.path().to_string_lossy()))]);
+    assert_eq!(get_config_path(), dir.join(".config/teamrouter.json"));
+    std::fs::create_dir(dir.join(".config")).unwrap();
+    std::os::unix::fs::symlink(dir.join("disk/tc.json"), dir.join(".config/teamclaude.json")).unwrap();
+    assert_eq!(get_config_path(), dir.join(".config/teamclaude.json"));
+}
+
+/// The config is gone, what lies beside it is not: a config of the new name would start with an empty state and history.
+#[test]
+fn a_new_config_keeps_the_old_name_where_files_of_that_name_lie() {
+    let files =
+        ["state.json", "usage.db", "quota-series.json", "callback.json"].map(|kind| format!("teamclaude.{kind}"));
+    for file in files.iter().map(String::as_str).chain(["teamclaude-crash.log", "teamclaude-local-ai/x"]) {
+        let dir = TempDir::new();
+        let _env = env::scoped(&[("XDG_CONFIG_HOME", Some(&dir.path().to_string_lossy()))]);
+        dir.write(file, "");
+        assert_eq!(get_config_path(), dir.join("teamclaude.json"), "{file}");
+        // An installation under the new name left its own.
+        dir.write("teamrouter.state.json", "{}");
+        assert_eq!(get_config_path(), dir.join("teamrouter.json"), "{file}");
+    }
+    // Both names have the certificates, and the Node version writes the other.
+    let dir = TempDir::new();
+    let _env = env::scoped(&[("XDG_CONFIG_HOME", Some(&dir.path().to_string_lossy()))]);
+    for file in ["teamclaude-ca.pem", "teamclaude-leaf.key", "update-check.json", "teamclaude-backup/teamclaude.json"] {
+        dir.write(file, "");
+    }
+    assert_eq!(get_config_path(), dir.join("teamrouter.json"));
+}
+
+#[test]
+fn two_configs_are_pointed_out_once_with_the_one_that_is_used() {
+    let dir = TempDir::new();
+    let _env = env::scoped(&[("XDG_CONFIG_HOME", Some(&dir.path().to_string_lossy()))]);
+    let said = capture();
+    dir.write("teamclaude.json", "{}");
+    std::os::unix::fs::symlink(dir.join("teamclaude.json"), dir.join("teamrouter.json")).unwrap();
+    load_config().unwrap();
+    std::fs::remove_file(dir.join("teamrouter.json")).unwrap();
+    dir.write("teamrouter.json", "{\"new\": 1}");
+    {
+        let _named = env::scoped(&[("TEAMCLAUDE_CONFIG", Some(&dir.join("teamclaude.json").to_string_lossy()))]);
+        load_config().unwrap();
+    }
+    // The status line and the hooks of Claude Code read it in passing.
+    load_config_with(false).unwrap();
+    assert_eq!(said.text(), "");
+    assert_eq!(load_config().unwrap().unwrap()["new"], 1);
+    load_config().unwrap();
+    let (used, other) = (dir.join("teamrouter.json"), dir.join("teamclaude.json"));
+    assert_eq!(said.lines().len(), 1);
+    assert!(
+        said.text().contains(&format!("{} is used, {} is not read", used.display(), other.display())),
+        "{}",
+        said.text()
+    );
+}
+
+/// Everything an installation keeps, for a config of either name: named after it, or the same in its directory.
+#[test]
+fn every_file_of_an_installation_stays_with_its_config() {
+    let dir = TempDir::new();
+    let _env = env::scoped(&[("XDG_CONFIG_HOME", Some(&dir.path().to_string_lossy()))]);
+    for (name, others) in [("teamclaude", "teamrouter"), ("teamrouter", "teamclaude")] {
+        std::fs::remove_file(dir.join(&format!("{others}.json"))).ok();
+        dir.write(&format!("{name}.json"), "{}");
+        let paths = [
+            (get_state_path(), format!("{name}.state.json")),
+            (get_quota_series_path(), format!("{name}.quota-series.json")),
+            (get_usage_db_path(), format!("{name}.usage.db")),
+            (get_crash_log_path(), format!("{name}-crash.log")),
+            (crate::callback_auth::get_callback_auth_path(), format!("{name}.callback.json")),
+            (crate::local_ai::local_ai_home(&get_config_path()), format!("{name}-local-ai")),
+            (crate::mitm::ca_cert_path(), "teamclaude-ca.pem".into()),
+            (crate::updater::default_cache_file(), "update-check.json".into()),
+        ];
+        for (path, expected) in paths {
+            assert_eq!(path, dir.join(&expected));
+        }
+    }
 }
 
 // js: crash-log.test.js:73
@@ -93,7 +184,7 @@ fn a_missing_file_is_none_and_a_broken_one_an_error() {
     let fatal = load_config().unwrap_err();
     assert_eq!(fatal.exit_code, Some(1));
     assert!(fatal.message.starts_with("Bad proxy setting in ") && fatal.message.contains("\"https\""), "{fatal:?}");
-    assert_eq!(printed.text(), format!("[TeamClaude] {}", fatal.message));
+    assert_eq!(printed.text(), format!("[TeamRouter] {}", fatal.message));
 }
 
 /// The proxy is for a start and a reload to take up: a slip in it must not cost the running server a rotated token.
@@ -359,7 +450,7 @@ async fn a_directory_that_cannot_be_synced_is_said_once_and_the_write_counts() {
     assert_eq!(
         printed.lines(),
         [format!(
-            "[TeamClaude] Could not sync the directory {} after writing in it (ENOTSUP); the write landed, but may not survive a power loss",
+            "[TeamRouter] Could not sync the directory {} after writing in it (ENOTSUP); the write landed, but may not survive a power loss",
             dir.display()
         )]
     );
@@ -1017,7 +1108,7 @@ async fn a_lock_that_cannot_be_created_is_done_without() {
     drop(read_only);
     assert_eq!(
         printed.lines(),
-        [format!("[TeamClaude] Cannot create {} (EACCES); writing the config without it", lock.display())]
+        [format!("[TeamRouter] Cannot create {} (EACCES); writing the config without it", lock.display())]
     );
 }
 
@@ -1150,9 +1241,9 @@ async fn a_failed_write_is_kept_and_lands_on_a_retry() {
     assert_eq!(home.read_config()["refreshToken"], json!("rt-2"));
     let log = log.borrow();
     assert_eq!(log.len(), 2, "{log:?}");
-    assert!(log[0].starts_with("[TeamClaude] Could not save refreshToken yet (EACCES: permission denied, open '"));
+    assert!(log[0].starts_with("[TeamRouter] Could not save refreshToken yet (EACCES: permission denied, open '"));
     assert!(log[0].ends_with("); kept in memory, retrying"));
-    assert_eq!(log[1], "[TeamClaude] Saved refreshToken after 1 failed attempt");
+    assert_eq!(log[1], "[TeamRouter] Saved refreshToken after 1 failed attempt");
 }
 
 // js: config-lock-file.test.js:500
@@ -1165,7 +1256,7 @@ async fn a_retried_token_write_lands_on_its_baseline_and_not_on_a_new_sign_in() 
         let mut config = initial();
         config["accounts"] = json!([row]);
         let path = home.write_config(&config);
-        // What `teamclaude login` commits under the same id.
+        // What `teamrouter login` commits under the same id.
         config["accounts"][0]["accessToken"] = json!("at-new");
         config["accounts"][0]["refreshToken"] = json!("rt-relogin");
         let read_only = Rc::new(RefCell::new(Some(ReadOnly::new(home.dir.path()))));
@@ -1241,7 +1332,7 @@ async fn a_pending_value_its_key_no_longer_wants_is_dropped() {
     );
     assert_eq!(writer.write("acct", |_| "tokens").await, WriteOutcome::Superseded);
     assert_eq!(attempts.get(), 1);
-    assert_eq!(log.borrow().last().unwrap(), "[TeamClaude] Dropped the unsaved acct: no longer configured");
+    assert_eq!(log.borrow().last().unwrap(), "[TeamRouter] Dropped the unsaved acct: no longer configured");
     assert!(writer.flush(100.0).await.is_empty());
 }
 
@@ -1363,5 +1454,5 @@ async fn a_superseded_write_is_not_reported_as_saved() {
     );
     let write = writer.write_and_report("a", |_| "v");
     assert_eq!((write.first.await, write.last.await), (WriteOutcome::Pending, WriteOutcome::Superseded));
-    assert_eq!(*log.borrow(), ["[TeamClaude] Could not save a yet (EIO); kept in memory, retrying"]);
+    assert_eq!(*log.borrow(), ["[TeamRouter] Could not save a yet (EIO); kept in memory, retrying"]);
 }

@@ -1234,10 +1234,10 @@ fn a_long_lived_account_says_why_it_shows_less() {
     );
     let day = crate::refresh_token_expiry::local_date(SIGNED + 200.0 * DAY + HOUR);
     matches(&far, &format!(r"(?m)^\s+Login\s+long-lived token expires in 200 days \({day}\)$"));
-    matches_not(&far, "teamclaude login");
+    matches_not(&far, "teamrouter login");
     matches(
         &text(json!({"longLived": true, "expiresAt": SIGNED + 9.0 * DAY + HOUR})),
-        r"(?m)Login\s+long-lived token expires in 9 days \(\d{4}-\d\d-\d\d\) — run: teamclaude login --long-lived$",
+        r"(?m)Login\s+long-lived token expires in 9 days \(\d{4}-\d\d-\d\d\) — run: teamrouter login --long-lived$",
     );
     matches_not(&text(json!({"expiresAt": SIGNED + HOUR})), r"(?m)^\s+(Token|Login)\s|long-lived");
 }
@@ -1252,7 +1252,7 @@ fn a_login_row_only_with_a_known_date() {
     let far = text(json!({"refreshTokenExpiresAt": SIGNED + 20.0 * DAY}));
     let day = crate::refresh_token_expiry::local_date(SIGNED + 20.0 * DAY);
     matches(&far, &format!(r"(?m)Login\s+refresh token expires in 20 days \({day}\)$"));
-    matches_not(&far, "teamclaude login");
+    matches_not(&far, "teamrouter login");
 }
 
 // js: refresh-token-expiry.test.js:362
@@ -1263,15 +1263,15 @@ fn warns_inside_the_window_with_the_providers_command() {
     let soon = json!({"refreshTokenExpiresAt": SIGNED + 3.0 * DAY});
     matches(
         &text(soon.clone()),
-        r"(?m)Login\s+refresh token expires in 3 days \(\d{4}-\d\d-\d\d\) — run: teamclaude login$",
+        r"(?m)Login\s+refresh token expires in 3 days \(\d{4}-\d\d-\d\d\) — run: teamrouter login$",
     );
     matches(
         &text(json!({"provider": "codex", "refreshTokenExpiresAt": SIGNED + 3.0 * DAY})),
-        r"(?m)— run: teamclaude login --codex$",
+        r"(?m)— run: teamrouter login --codex$",
     );
     matches(
         &text(json!({"refreshTokenExpiresAt": SIGNED - 2.0 * DAY})),
-        r"(?m)Login\s+refresh token expired \(\d{4}-\d\d-\d\d\) — run: teamclaude login$",
+        r"(?m)Login\s+refresh token expired \(\d{4}-\d\d-\d\d\) — run: teamrouter login$",
     );
     let painted = |account: Value| {
         render_status(&signed_status("a", account), RenderOptions { color: true, now: SIGNED })

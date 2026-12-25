@@ -1,4 +1,4 @@
-//! `teamclaude client`: client keys (`src/cli-client.js`).
+//! `teamrouter client`: client keys (`src/cli-client.js`).
 //!
 //! The entries of `proxy.clientKeys`, changed under the config lock and applied to a running server with a reload.
 
@@ -10,22 +10,23 @@ use serde_json::{Map, Value, json};
 
 use crate::clock::now_ms;
 use crate::config::{atomic_config_update, load_or_create_config};
+use crate::control_client::control_fetch;
 use crate::crypto::{base64url, random_bytes};
 use crate::error::{Error, Result};
 use crate::js::string::{pad_end, utf16_slice_from};
 use crate::js::{self, date, utf16_len, utf16_slice};
 use crate::safe_text::{is_control_like, sanitize_text};
 use crate::server::auth::resolve_client_auth;
-use crate::transport::fetch::{FetchOptions, fetch};
+use crate::transport::fetch::FetchOptions;
 use crate::usage::limits::{WeeklyLimit, weekly_limit_for};
 use crate::{console_error, console_log};
 
 const CLIENT_USAGE: &str = "\
-Usage: teamclaude client add <name> [--scope full|inference] [--weekly-usd <n>] [--note <text>]
-       teamclaude client list [--json]
-       teamclaude client rotate <name>
-       teamclaude client set <name> [--scope full|inference] [--weekly-usd <n> | --no-limit] [--note <text> | --no-note]
-       teamclaude client remove <name>
+Usage: teamrouter client add <name> [--scope full|inference] [--weekly-usd <n>] [--note <text>]
+       teamrouter client list [--json]
+       teamrouter client rotate <name>
+       teamrouter client set <name> [--scope full|inference] [--weekly-usd <n> | --no-limit] [--note <text> | --no-note]
+       teamrouter client remove <name>
 
 add defaults to an inference-scoped key: model API only, no control plane.
 Set --scope full only for a key that should read status and reload too.";
@@ -46,7 +47,7 @@ pub struct NotifyOptions {
 /// `notifyRunningServer` of the command line, given the config as saved.
 pub type NotifyFn = Rc<dyn Fn(Value, NotifyOptions) -> LocalBoxFuture<'static, Result<()>>>;
 
-/// Run `teamclaude client`; `argv` is what follows `client`. A refusal prints and ends with `Error::exit`.
+/// Run `teamrouter client`; `argv` is what follows `client`. A refusal prints and ends with `Error::exit`.
 pub async fn client_command(argv: &[String], notify: &NotifyFn) -> Result<()> {
     let rest = argv.get(1..).unwrap_or_default();
     match argv.first().map(String::as_str) {
@@ -65,7 +66,7 @@ async fn list(argv: &[String]) -> Result<()> {
         return Err(usage_error(None));
     }
     if parsed.has("show-keys") {
-        console_error!("Keys are shown once; use: teamclaude client rotate <name>");
+        console_error!("Keys are shown once; use: teamrouter client rotate <name>");
         return Err(Error::exit(2));
     }
     let config = load_or_create_config().await?;
@@ -545,9 +546,9 @@ async fn read_status(config: &Value) -> Option<Value> {
         return None;
     }
     let api_key = reload_credential(config).unwrap_or_default();
-    let url = format!("http://localhost:{}/teamclaude/status", js::string_of(port));
+    let base = format!("http://localhost:{}", js::string_of(port));
     let options = FetchOptions::default().with_header("x-api-key", api_key).with_timeout(STATUS_TIMEOUT_MS);
-    let response = fetch(&url, options).await.ok()?;
+    let response = control_fetch(&base, "/status", options).await.ok()?;
     if !response.ok() {
         let _ = response.text().await;
         return None;

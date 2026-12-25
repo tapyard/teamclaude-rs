@@ -92,10 +92,10 @@ fn note_contained(path: &Path, info: &PanicHookInfo<'_>) {
     let line = if times == 1 {
         let entry = format!("\n=== {now} panic in a request handler ===\n{}\n", stack(info));
         let kept = if append(path, &entry) { format!("the stack is in {}", path.display()) } else { entry };
-        format!("[TeamClaude] A request handler failed at {place}: {}; {kept}", safe_line(message_of(info), 300))
+        format!("[TeamRouter] A request handler failed at {place}: {}; {kept}", safe_line(message_of(info), 300))
     } else if 10_u64.checked_pow(times.ilog10()) == Some(times) {
         append(path, &format!("\n=== {now} panic in a request handler, {times} times by now ===\n    at {place}\n"));
-        format!("[TeamClaude] The failure of request handlers at {place} has come {times} times by now")
+        format!("[TeamRouter] The failure of request handlers at {place} has come {times} times by now")
     } else {
         return;
     };

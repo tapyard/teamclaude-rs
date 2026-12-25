@@ -32,7 +32,7 @@ impl Received {
     }
 
     pub fn json(&self) -> Value {
-        teamclaude::js::parse_bytes(&self.body).expect("a JSON request body")
+        teamrouter::js::parse_bytes(&self.body).expect("a JSON request body")
     }
 }
 
@@ -85,7 +85,7 @@ impl Reply {
     pub fn json_with(status: u16, headers: &[(&str, &str)], body: &Value) -> Self {
         let mut all = vec![("content-type", "application/json")];
         all.extend_from_slice(headers);
-        Self::full(status, &all, teamclaude::js::stringify(body))
+        Self::full(status, &all, teamrouter::js::stringify(body))
     }
 
     /// The head of a chunked answer; add `chunk`s and finish with `end`, `stall`, `reset` or `close`.
@@ -120,7 +120,7 @@ impl Reply {
     /// `event: <type>` with `data` as JSON, the way both providers write their streams.
     pub fn event(self, data: &Value) -> Self {
         let kind = data["type"].as_str().unwrap_or("message");
-        self.chunk(format!("event: {kind}\ndata: {}\n\n", teamclaude::js::stringify(data)))
+        self.chunk(format!("event: {kind}\ndata: {}\n\n", teamrouter::js::stringify(data)))
     }
 
     /// Hold here until the gate opens.
@@ -187,7 +187,7 @@ impl FakeUpstream {
 
     /// The same over TLS, for the certificate and key given as PEM.
     pub async fn start_tls(cert: &str, key: &str, script: impl Fn(&Received) -> Reply + 'static) -> Self {
-        let config = teamclaude::transport::tls::server_config(cert, key, &["http/1.1"]).expect("a server certificate");
+        let config = teamrouter::transport::tls::server_config(cert, key, &["http/1.1"]).expect("a server certificate");
         Self::launch(Rc::new(script), Some(config)).await
     }
 
@@ -214,7 +214,7 @@ impl FakeUpstream {
                     match tls {
                         None => serve(stream, &state, &script, id).await,
                         Some(config) => {
-                            if let Ok(accepted) = teamclaude::transport::tls::accept(Box::new(stream), config).await {
+                            if let Ok(accepted) = teamrouter::transport::tls::accept(Box::new(stream), config).await {
                                 state.server_names.borrow_mut().push(accepted.server_name);
                                 serve(TlsStream(accepted.io), &state, &script, id).await;
                             }
@@ -286,7 +286,7 @@ impl Stream for TcpStream {
     }
 }
 
-struct TlsStream(teamclaude::transport::BoxIo);
+struct TlsStream(teamrouter::transport::BoxIo);
 
 impl AsyncRead for TlsStream {
     fn poll_read(

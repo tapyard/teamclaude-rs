@@ -138,7 +138,7 @@ impl AccountManager {
         let released = self.session_tracker.borrow_mut().release_account(index, now_ms());
         let name = account.name();
         console_log!(
-            "[TeamClaude] Released {released} conversation{} pinned to \"{}\" (manual)",
+            "[TeamRouter] Released {released} conversation{} pinned to \"{}\" (manual)",
             if released == 1 { "" } else { "s" },
             safe_line(&name, 64)
         );

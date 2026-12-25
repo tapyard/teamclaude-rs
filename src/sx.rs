@@ -331,13 +331,13 @@ impl SxManager {
     async fn ensure_proxy(&self) -> SxOutcome {
         match self.provision().await {
             Ok(proxy) => {
-                (self.log)(&format!("[TeamClaude] sx.org proxy ready: {}:{}", proxy.host, proxy.port));
+                (self.log)(&format!("[TeamRouter] sx.org proxy ready: {}:{}", proxy.host, proxy.port));
                 self.proxy.replace(Some(proxy));
                 self.outcome(true, None)
             }
             Err(err) => {
                 self.proxy.replace(None);
-                (self.log)(&format!("[TeamClaude] sx.org provisioning failed: {}", err.message));
+                (self.log)(&format!("[TeamRouter] sx.org provisioning failed: {}", err.message));
                 self.outcome(false, Some(err.message.clone()))
             }
         }

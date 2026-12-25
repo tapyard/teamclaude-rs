@@ -187,7 +187,7 @@ fn new_rsa_key() -> Result<Key> {
 
 pub const CA_DAYS: f64 = 3650.0;
 pub const LEAF_DAYS: f64 = 825.0;
-pub const DEFAULT_CA_NAME: &str = "TeamClaude Local CA";
+pub const DEFAULT_CA_NAME: &str = "TeamRouter Local CA";
 
 /// A CA that can still sign.
 pub struct Ca {
@@ -408,7 +408,7 @@ mod tests {
         let chain = generate_cert_chain(&hosts(&["api.anthropic.com"])).unwrap();
         let ca = Certificate::parse(&chain.ca_cert_pem).unwrap();
         let leaf = Certificate::parse(&chain.leaf_cert_pem).unwrap();
-        assert_eq!((ca.subject.as_str(), ca.is_ca), ("TeamClaude Local CA", true));
+        assert_eq!((ca.subject.as_str(), ca.is_ca), ("TeamRouter Local CA", true));
         assert_eq!((leaf.subject.as_str(), leaf.issuer.as_str()), ("api.anthropic.com", ca.subject.as_str()));
         assert_eq!(leaf.dns_names, ["api.anthropic.com"]);
         assert!(leaf.is_signed_by(&ca) && !leaf.is_ca);

@@ -19,7 +19,7 @@ use crate::js::promise::start;
 fn save_later(change: impl FnOnce(&mut Value) -> Update + 'static, failed: String) {
     start(async move {
         if let Err(err) = atomic_config_update(|disk, _| Ok(change(disk))).await {
-            console_error!("[TeamClaude] {failed}: {}", err.message);
+            console_error!("[TeamRouter] {failed}: {}", err.message);
         }
     });
 }

@@ -146,7 +146,7 @@ pub(super) async fn relay_http_forward(mut req: Request, res: Response, strip_ov
     };
     let host = target[Position::BeforeHost..Position::AfterPort].to_string();
     let refuse = |why: &str| {
-        console_error!("[TeamClaude] HTTP forward to {host} refused: {why}");
+        console_error!("[TeamRouter] HTTP forward to {host} refused: {why}");
         if res.headers_sent() {
             return res.destroy();
         }
@@ -182,7 +182,7 @@ pub(super) async fn relay_http_forward(mut req: Request, res: Response, strip_ov
         }
         Err(err) if err.is(FORBIDDEN_FORWARD) => refuse(&err.message),
         Err(err) => {
-            console_error!("[TeamClaude] HTTP forward to {host} failed: {}", describe_connect_error(&err));
+            console_error!("[TeamRouter] HTTP forward to {host} failed: {}", describe_connect_error(&err));
             res.send_json(502, &error_body("proxy_error", "Upstream unreachable"));
         }
     }
@@ -300,7 +300,7 @@ pub(super) async fn relay_stream(
             pipe(answer.body, res).await;
         }
         Err(err) => {
-            console_error!("[TeamClaude] Remote Control relay error: {}", describe_connect_error(&err));
+            console_error!("[TeamRouter] Remote Control relay error: {}", describe_connect_error(&err));
             res.send_json(502, &error_body("proxy_error", "Upstream unreachable"));
         }
     }
@@ -371,7 +371,7 @@ pub(super) async fn relay_raw(
         }
         Ok((_, _, Held::Larger(body))) => refuse_oversized_response(res, body, "Token refresh passthrough"),
         Err(err) => {
-            console_error!("[TeamClaude] Raw relay error: {}", describe_connect_error(&err));
+            console_error!("[TeamRouter] Raw relay error: {}", describe_connect_error(&err));
             if !res.headers_sent() {
                 res.send_json(502, &error_body("proxy_error", "Upstream unreachable"));
             }
@@ -431,7 +431,7 @@ pub(super) async fn relay_on_client_credential(
         }
         Err(err) if err.is(CLIENT_GONE) => ClientRetried { status: 499, abandoned: true, ..ClientRetried::default() },
         Err(err) => {
-            console_error!("[TeamClaude] Client-credential relay error: {}", describe_connect_error(&err));
+            console_error!("[TeamRouter] Client-credential relay error: {}", describe_connect_error(&err));
             let overloaded = err.is(UPSTREAM_OVERLOADED);
             let status = if overloaded { 503 } else { 502 };
             if !res.headers_sent() && !res.client_gone() {

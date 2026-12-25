@@ -1,4 +1,4 @@
-//! `teamclaude switch`, `statusline` and `stop-hook` against a real proxy server rather than a stubbed one
+//! `teamrouter switch`, `statusline` and `stop-hook` against a real proxy server rather than a stubbed one
 //! (`cli-switch.test.js`): the server is built in this process, and the program is run against it.
 #![allow(clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -12,14 +12,14 @@ use cli_common::{Input, api_key, code, config_dir, run_with, write_config};
 use serde_json::{Value, json};
 use support::spawn::{self, Finished};
 use support::{FakeUpstream, Reply, TempDir, closed_port, get, send};
-use teamclaude::account_manager::{AccountManager, ManagerOptions};
-use teamclaude::claude_code_surface::render_status_line;
-use teamclaude::clock::now_ms;
-use teamclaude::config::live;
-use teamclaude::provider::Provider;
-use teamclaude::server::{ProxyContext, create_proxy_server};
-use teamclaude::transport::Server;
-use teamclaude::upstream_proxy::{ResolvedProxy, set_upstream_proxy};
+use teamrouter::account_manager::{AccountManager, ManagerOptions};
+use teamrouter::claude_code_surface::render_status_line;
+use teamrouter::clock::now_ms;
+use teamrouter::config::live;
+use teamrouter::provider::Provider;
+use teamrouter::server::{ProxyContext, create_proxy_server};
+use teamrouter::transport::Server;
+use teamrouter::upstream_proxy::{ResolvedProxy, set_upstream_proxy};
 
 const ALICE: &str = "alice@example.com";
 const BOB: &str = "bob@example.com (Acme)";
@@ -182,7 +182,7 @@ async fn the_listing_marks_a_disabled_account() {
 #[tokio::test(flavor = "local")]
 async fn an_unexpected_reply_is_not_a_down_server() {
     let impostor =
-        FakeUpstream::start(|_| Reply::full(200, &[("content-type", "text/html")], "<html>not teamclaude</html>"))
+        FakeUpstream::start(|_| Reply::full(200, &[("content-type", "text/html")], "<html>not teamrouter</html>"))
             .await;
     let dir = config_dir(&cli_config(impostor.port, &accounts()));
     let finished = run_with(&dir, &["switch"], &[], Input::None).await;
@@ -258,7 +258,7 @@ async fn a_plain_switch_from_a_session_says_it_moved_every_session() {
     let out = ok(&finished);
     assert_eq!(proxy.current(), 1);
     assert!(out.contains("moved every session that is not pinned"), "{out}");
-    let command = "teamclaude switch --session --to 'bob@example.com (Acme)'";
+    let command = "teamrouter switch --session --to 'bob@example.com (Acme)'";
     assert!(out.lines().any(|l| l.ends_with(command)), "one single-quoted shell word: {out}");
     let outside = proxy.cli(&["switch", ALICE], "").await;
     assert!(!outside.stdout.contains("moved every session"));
@@ -293,10 +293,10 @@ async fn after_a_session_switch_the_next_request_goes_there_and_the_status_line_
     assert_eq!(served(), ["k1", "k2"], "the next request went to the pinned account");
 
     let key = [("x-api-key", "tc-test")];
-    let advice = get(proxy.port, &format!("/teamclaude/session-advice?session={SID}"), &key).await.json();
+    let advice = get(proxy.port, &format!("/teamrouter/session-advice?session={SID}"), &key).await.json();
     assert_eq!(advice["account"], BOB);
     assert_eq!(advice["via"], "manual");
-    let quota = get(proxy.port, "/teamclaude/quota", &key).await.json();
+    let quota = get(proxy.port, "/teamrouter/quota", &key).await.json();
     let pinned = "on bob@example.com (Acme) (pinned) | ";
     assert!(render_status_line(&advice, &quota).starts_with(pinned));
 
@@ -354,7 +354,7 @@ async fn the_stop_hook_announces_a_dead_pin_once() {
     let env = [("TMPDIR", tmpdir.as_str())];
     let stdin = json!({"session_id": SID}).to_string();
     let first = proxy.cli_with(&["stop-hook"], "", &env, Input::Text(&stdin)).await;
-    let out = teamclaude::js::parse(ok(&first)).unwrap();
+    let out = teamrouter::js::parse(ok(&first)).unwrap();
     assert!(out.get("decision").is_none(), "a dead pin never blocks, even with ask on");
     let message = out["systemMessage"].as_str().unwrap();
     assert!(message.contains("pinned account \"bob@example.com (Acme)\" cannot serve"), "{message}");
@@ -375,7 +375,7 @@ async fn the_surfaces_exit_0_against_a_server_that_is_down() {
     let env = [("CLAUDE_CODE_SESSION_ID", SID)];
     let stdin = json!({"session_id": SID}).to_string();
     let line = run_with(&dir, &["statusline"], &env, Input::Text(&stdin)).await;
-    assert_eq!((code(&line), line.stdout.as_str(), line.stderr.as_str()), (0, "teamclaude offline\n", ""));
+    assert_eq!((code(&line), line.stdout.as_str(), line.stderr.as_str()), (0, "teamrouter offline\n", ""));
     let hook = run_with(&dir, &["stop-hook"], &env, Input::Text(&stdin)).await;
     assert_eq!((code(&hook), hook.stdout.as_str(), hook.stderr.as_str()), (0, "", ""));
     let garbage = run_with(&dir, &["stop-hook"], &[("CLAUDE_CODE_SESSION_ID", "")], Input::Text("not json")).await;
@@ -391,7 +391,7 @@ async fn the_surfaces_skip_a_bad_egress_proxy_setting() {
     let env = [("CLAUDE_CODE_SESSION_ID", SID)];
     let stdin = json!({"session_id": SID}).to_string();
     let line = run_with(&dir, &["statusline"], &env, Input::Text(&stdin)).await;
-    assert_eq!((code(&line), line.stdout.as_str(), line.stderr.as_str()), (0, "teamclaude offline\n", ""));
+    assert_eq!((code(&line), line.stdout.as_str(), line.stderr.as_str()), (0, "teamrouter offline\n", ""));
     let hook = run_with(&dir, &["stop-hook"], &env, Input::Text(&stdin)).await;
     assert_eq!((code(&hook), hook.stdout.as_str(), hook.stderr.as_str()), (0, "", ""));
     let other = run_with(&dir, &["switch"], &[], Input::None).await;
@@ -404,7 +404,7 @@ async fn the_surfaces_skip_a_bad_egress_proxy_setting() {
 async fn the_surfaces_give_up_on_a_stdin_that_never_closes() {
     let dir = config_dir(&cli_config(closed_port().await, &accounts()));
     let line = run_with(&dir, &["statusline"], &[], Input::Open).await;
-    assert_eq!((code(&line), line.stdout.as_str()), (0, "teamclaude offline\n"));
+    assert_eq!((code(&line), line.stdout.as_str()), (0, "teamrouter offline\n"));
     let env = [("CLAUDE_CODE_SESSION_ID", SID)];
     let hook = run_with(&dir, &["stop-hook"], &env, Input::Open).await;
     assert_eq!((code(&hook), hook.stdout.as_str()), (0, ""));
@@ -420,7 +420,7 @@ async fn stay_with_an_account_or_clear_is_a_usage_error() {
     for args in [&["switch", ALICE, "--session", "--stay"][..], &["switch", "--session", "--clear", "--stay"]] {
         let finished = proxy.cli(args, SID).await;
         assert_eq!(code(&finished), 1, "{args:?}");
-        assert!(finished.stderr.starts_with("Usage: teamclaude switch --session"), "{}", finished.stderr);
+        assert!(finished.stderr.starts_with("Usage: teamrouter switch --session"), "{}", finished.stderr);
         assert_eq!(proxy.pin(SID), None, "nothing was pinned");
         assert!(proxy.am.advice_cooldowns.borrow().is_empty(), "nothing was declined");
     }
@@ -469,7 +469,7 @@ async fn to_is_a_usage_error_outside_its_exact_form() {
         assert_eq!(code(&finished), 1, "{args:?}");
         let errors = &finished.stderr;
         assert!(
-            errors.starts_with("Usage: teamclaude switch --session [<id>] --to <account>")
+            errors.starts_with("Usage: teamrouter switch --session [<id>] --to <account>")
                 || errors.starts_with("Unexpected words after the account"),
             "{args:?}: {errors}"
         );
@@ -510,14 +510,14 @@ async fn the_recommended_move_runs_as_printed() {
     let report = proxy.cli(&["switch", "--session"], SID).await;
     let line = line_with(ok(&report), "move command: ");
     let quoted = "'it'\\''s $(touch pwned) `touch pwned2` co'";
-    assert_eq!(line, format!("move command: teamclaude switch --session {SID} --to {quoted}"));
+    assert_eq!(line, format!("move command: teamrouter switch --session {SID} --to {quoted}"));
 
-    // Run by a shell exactly as printed, with `teamclaude` standing for the program.
+    // Run by a shell exactly as printed, with `teamrouter` standing for the program.
     let cwd = TempDir::new();
     let command = line.strip_prefix("move command: ").unwrap();
     let status = tokio::process::Command::new("sh")
         .arg("-c")
-        .arg(format!("teamclaude() {{ \"$CLI\" \"$@\"; }}; {command}"))
+        .arg(format!("teamrouter() {{ \"$CLI\" \"$@\"; }}; {command}"))
         .current_dir(cwd.path())
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())

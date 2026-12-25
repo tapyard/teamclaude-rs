@@ -29,7 +29,7 @@ const EFFORT_MAX: usize = 16;
 struct Log(RefCell<Option<File>>);
 
 fn report(err: &Error) {
-    console::write_stderr(&format!("[TeamClaude] activity log error: {}\n", err.message));
+    console::write_stderr(&format!("[TeamRouter] activity log error: {}\n", err.message));
 }
 
 impl Log {
@@ -42,7 +42,7 @@ impl Log {
     /// One entry is one line, whatever is in the message: a newline in it would write a second entry that reads as
     /// genuine, and deployments attribute traffic to people by this file.
     fn write(&self, message: &str) {
-        let message = message.strip_prefix("[TeamClaude]").map_or(message, |m| m.trim_start_matches(string::is_space));
+        let message = message.strip_prefix("[TeamRouter]").map_or(message, |m| m.trim_start_matches(string::is_space));
         let line = format!("{}  {}\n", timestamp(), sanitize_text(message));
         let written = self.0.borrow_mut().as_mut().map(|file| file.write_all(line.as_bytes()));
         if let Some(Err(err)) = written {

@@ -2,7 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use super::source::CRATE_NAME;
+use super::source::{CRATE_NAME, LEGACY_CRATE_NAME};
+use crate::brand::command_name;
 use crate::deploy::layout::{LayoutOptions, resolve_deploy_layout};
 use crate::{config, env, js};
 
@@ -18,7 +19,10 @@ pub enum Kind {
     Deployment,
     Container,
     Nix,
-    /// By cargo, but not from crates.io: what cargo recorded, `teamclaude-rs 0.1.0 (path+file:///…)`.
+    /// The same under the package's old name, which gets no more versions. cargo has it on record as the owner of the program,
+    /// so only the user can change over.
+    LegacyCargo,
+    /// By cargo, but not from crates.io: what cargo recorded, `teamrouter-rs 0.2.0 (path+file:///…)`.
     OtherCargo(String),
 }
 
@@ -26,11 +30,12 @@ impl Kind {
     /// How to update a copy which this program leaves alone.
     pub fn advice(&self) -> Option<String> {
         Some(match self {
-            Self::Cargo(_) | Self::File => return None,
+            Self::Cargo(_) | Self::LegacyCargo | Self::File => return None,
             Self::Checkout => "This is a git checkout — update it with `git pull` and build it again.".into(),
             Self::BuildTree => "This copy lies in a build tree — update the sources and build it again.".into(),
             Self::Deployment => {
-                "This copy belongs to a Git deployment — update it with: teamclaude deploy ref <ref>".into()
+                // The launcher of a deployment is called `teamclaude`.
+                format!("This copy belongs to a Git deployment — update it with: {} deploy ref <ref>", command_name())
             }
             Self::Container => {
                 "This copy is part of a container image — take a newer image and start the container again.".into()
@@ -76,7 +81,7 @@ impl Surroundings {
 fn in_image(program: &Path) -> bool {
     let in_container = ["/.dockerenv", "/run/.containerenv"].iter().any(|marker| Path::new(marker).exists());
     // Where our own Dockerfile puts it, whatever the storage driver.
-    let ours = Path::new("/usr/local/libexec/teamclaude");
+    let ours = Path::new("/usr/local/libexec/teamrouter");
     #[cfg(target_os = "linux")]
     let on_overlay = {
         const OVERLAYFS_SUPER_MAGIC: rustix::fs::FsWord = 0x794c_7630;
@@ -130,12 +135,18 @@ fn cargo_install(program: &Path, around: &Surroundings) -> Option<Kind> {
         .filter(|home| std::fs::canonicalize(home.join("bin").join(name)).is_ok_and(|real| real == program));
     beside.into_iter().chain(home).find_map(|root| {
         let package = recorded_package(root, name.to_str()?)?;
-        let ours = package.strip_prefix(CRATE_NAME).is_some_and(|rest| rest.starts_with(' '));
+        let is = |name: &str| package.strip_prefix(name).is_some_and(|rest| rest.starts_with(' '));
         let from_crates_io =
             ["(registry+https://github.com/rust-lang/crates.io-index)", "(sparse+https://index.crates.io/)"]
                 .iter()
                 .any(|source| package.ends_with(source));
-        Some(if ours && from_crates_io { Kind::Cargo(root.to_path_buf()) } else { Kind::OtherCargo(package) })
+        Some(if from_crates_io && is(CRATE_NAME) {
+            Kind::Cargo(root.to_path_buf())
+        } else if from_crates_io && is(LEGACY_CRATE_NAME) {
+            Kind::LegacyCargo
+        } else {
+            Kind::OtherCargo(package)
+        })
     })
 }
 

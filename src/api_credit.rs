@@ -88,7 +88,7 @@ pub fn account_credit(acct: &Value) -> Value {
     let name = &acct["name"];
     let name = safe_line(&if name.is_null() { String::new() } else { js::string_of(name) }, 64);
     let say = |why: &str| {
-        console_log!("[TeamClaude] Account \"{name}\": ignoring credit — {why}");
+        console_log!("[TeamRouter] Account \"{name}\": ignoring credit — {why}");
         Value::Null
     };
     if !raw.is_object() {
@@ -119,7 +119,7 @@ pub fn account_credit(acct: &Value) -> Value {
         let key = js::trim(key);
         if !key.starts_with("sk-ant-admin") {
             console_log!(
-                "[TeamClaude] Account \"{name}\": credit.adminKey does not look like an Admin API key (sk-ant-admin…); the cost report will say whether it is one"
+                "[TeamRouter] Account \"{name}\": credit.adminKey does not look like an Admin API key (sk-ant-admin…); the cost report will say whether it is one"
             );
         }
         admin_key = key.into();
@@ -129,7 +129,7 @@ pub fn account_credit(acct: &Value) -> Value {
         let n = js::number_of(&raw["refreshMinutes"]);
         if !n.is_finite() || n <= 0.0 {
             console_log!(
-                "[TeamClaude] Account \"{name}\": credit.refreshMinutes must be a positive number of minutes; using {}",
+                "[TeamRouter] Account \"{name}\": credit.refreshMinutes must be a positive number of minutes; using {}",
                 js::to_string(DEFAULT_REFRESH_MINUTES)
             );
         } else {
@@ -570,11 +570,11 @@ impl CreditMonitor {
             let wait = js::round((admin["nextAt"].as_f64().unwrap_or_else(clock::now_ms) - clock::now_ms()) / 60_000.0);
             let message = admin["error"]["message"].as_str().unwrap_or("unknown error");
             (self.options.log)(&format!(
-                "[TeamClaude] Account \"{name}\": credit cost report failed — {message}; next try in {}m",
+                "[TeamRouter] Account \"{name}\": credit cost report failed — {message}; next try in {}m",
                 js::to_string(wait)
             ));
         } else if result.is_ok() && had_error {
-            (self.options.log)(&format!("[TeamClaude] Account \"{name}\": credit cost report read again"));
+            (self.options.log)(&format!("[TeamRouter] Account \"{name}\": credit cost report read again"));
         }
     }
 }

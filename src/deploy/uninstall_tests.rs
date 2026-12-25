@@ -265,7 +265,7 @@ async fn no_restore_uninstall_removes_only_deployment_owned_resources() {
         json!({
             "ok": true, "partial": false, "restoredNpm": false, "packageSpec": null, "commandPath": null,
             "restoredService": false, "launcherRemoved": true, "removedRoot": true, "remainingPaths": [],
-            "warning": "TeamClaude was intentionally left uninstalled; the config, state, nginx, and retained logs \
+            "warning": "TeamRouter was intentionally left uninstalled; the config, state, nginx, and retained logs \
                         were preserved.",
         })
     );

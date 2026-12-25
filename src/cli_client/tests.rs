@@ -1,4 +1,4 @@
-//! The sample runs `teamclaude client …` as a process; here `client_command` runs in this one, with a reload that
+//! The sample runs `teamrouter client …` as a process; here `client_command` runs in this one, with a reload that
 //! does nothing. The cases that are about the reload itself need the command line and are not here.
 
 use std::cell::RefCell;
@@ -142,7 +142,7 @@ async fn add_refuses_invalid_input_with_exit_2() {
         (&["add", "a", "--note", &long], "--note"),
         (&["add", "a", "--note", "bell\u{7}"], "--note"),
         (&["add", "a", "--bogus"], "Unknown option --bogus"),
-        (&["add", "a", "extra"], "Usage: teamclaude client"),
+        (&["add", "a", "extra"], "Usage: teamrouter client"),
     ];
     for (argv, pattern) in cases {
         let res = run(argv).await;
@@ -180,7 +180,7 @@ async fn show_keys_is_gone_and_says_how_to_rotate() {
     let _home = write_config(json!([{"name": "mbp", "key": "tc-long-enough-secret"}]));
     let res = run(&["list", "--show-keys"]).await;
     assert_eq!(res.code, 2);
-    matches(&res.stderr, "Keys are shown once; use: teamclaude client rotate <name>");
+    matches(&res.stderr, "Keys are shown once; use: teamrouter client rotate <name>");
     assert!(!format!("{}{}", res.stdout, res.stderr).contains("tc-long-enough-secret"));
 }
 
@@ -467,7 +467,7 @@ async fn unknown_forms_print_the_usage() {
     for argv in cases {
         let res = run(argv).await;
         assert_eq!(res.code, 2, "{argv:?}: {}", res.stderr);
-        matches(&res.stderr, "Usage: teamclaude client");
+        matches(&res.stderr, "Usage: teamrouter client");
     }
 }
 

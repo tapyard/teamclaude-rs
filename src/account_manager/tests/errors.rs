@@ -59,7 +59,7 @@ async fn a_rejected_refresh_leaves_its_reason_and_a_transient_failure_none() {
     m.ensure_token_fresh(0, false).await;
     assert_eq!(status_of(&m), AccountStatus::Error);
     let reason = reason_of(&m).unwrap();
-    assert_eq!((reason.code.as_str(), reason.remedy.as_str()), ("refresh_rejected", "teamclaude login"));
+    assert_eq!((reason.code.as_str(), reason.remedy.as_str()), ("refresh_rejected", "teamrouter login"));
     assert_eq!(reason.detail, "upstream rejected its refresh token (400)");
     assert!(reason.since >= before && !format!("{reason:?}").contains("secret-value"));
 
@@ -75,9 +75,9 @@ async fn a_rejected_refresh_leaves_its_reason_and_a_transient_failure_none() {
 fn a_401_with_nothing_to_refresh_names_the_right_login() {
     let printed = console::capture();
     for (extra, remedy) in [
-        (json!({"refreshToken": null}), "teamclaude login"),
-        (json!({"refreshToken": null, "provider": "codex", "accountId": "acct"}), "teamclaude login --codex"),
-        (json!({"longLived": true}), "teamclaude login --long-lived"),
+        (json!({"refreshToken": null}), "teamrouter login"),
+        (json!({"refreshToken": null, "provider": "codex", "accountId": "acct"}), "teamrouter login --codex"),
+        (json!({"longLived": true}), "teamrouter login --long-lived"),
     ] {
         let m = manager(json!([oauth("a", extra)]));
         m.mark_credential_rejected(0, NO_REFRESH);
@@ -145,7 +145,7 @@ async fn a_hold_found_on_refresh_keeps_its_own_reason() {
     let is_held = || {
         let reason = reason_of(&m).unwrap();
         assert_eq!((status_of(&m), reason.code.as_str()), (AccountStatus::Error, "account_on_hold"));
-        assert_eq!((reason.detail.as_str(), reason.remedy.as_str()), (HOLD_TEXT, "teamclaude login"));
+        assert_eq!((reason.detail.as_str(), reason.remedy.as_str()), (HOLD_TEXT, "teamrouter login"));
     };
     is_held();
     m.ensure_token_fresh(0, true).await;

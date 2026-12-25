@@ -41,7 +41,7 @@ async fn a_near_reset_is_waited_for_and_a_far_one_is_not() {
     assert_eq!(b.sent(), ["idle", "near"]);
     assert_eq!(b.warmer.get_status()["nextWarmupAt"], ANCHOR);
     assert!(b.lines.borrow().contains(
-        &"[TeamClaude] Keep-warm delaying \"near\" until 2030-09-01T07:31:10.001Z (5h reset within 2m)".to_string()
+        &"[TeamRouter] Keep-warm delaying \"near\" until 2030-09-01T07:31:10.001Z (5h reset within 2m)".to_string()
     ));
 
     let b = after_slot(&[("outside", Some("2030-09-01T07:32:00.002Z"))]).await;
@@ -169,7 +169,7 @@ impl Delayed {
 type Ending<'a> = (&'a dyn Fn(&Bench), &'a str);
 
 fn drop_line(name: &str, why: &str) -> String {
-    format!("[TeamClaude] Keep-warm dropped the delayed warm-up of \"{name}\" ({why})")
+    format!("[TeamRouter] Keep-warm dropped the delayed warm-up of \"{name}\" ({why})")
 }
 
 fn new_window(b: &Bench, index: i64) {

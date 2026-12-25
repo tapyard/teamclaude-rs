@@ -12,7 +12,7 @@ scenario('cli/help', { about: 'help, version, unknown commands' }, async (t) => 
   await all(t, ['help', '--help', '-h', 'version', '--version', '-V', 'nonsense', 'nonsense --help', 'deploy help', 'deploy', 'deploy nonsense']);
 });
 
-scenario('cli/first-run', { about: 'commands which create the config, and those which must not' }, async (t) => {
+scenario('cli/first-run', { fresh: true, about: 'commands which create the config, and those which must not' }, async (t) => {
   await t.cli('env without a config', ['env']);
   await t.cli('statusline without a config', ['statusline'], { input: '{}' });
   await t.cli('stop-hook without a config', ['stop-hook'], { input: '{}' });
@@ -121,7 +121,7 @@ scenario('cli/alias', { about: 'alias: printed, installed, removed, per shell' }
   t.write('~/.zshrc', 'x\n');
   await all(t, ['alias', 'alias --shell zsh', 'alias --shell fish', 'alias --install', 'alias --install', 'alias --install --shell zsh', 'alias --install --shell fish', 'alias --install --shell sh']);
   t.record('bashrc', t.files('.bashrc'));
-  t.record('fish', t.files('.config/fish/conf.d/teamclaude.fish'));
+  t.record('fish', t.files('.config/fish/conf.d/teamrouter.fish') ?? t.files('.config/fish/conf.d/teamclaude.fish'));
   await all(t, ['alias --uninstall', 'alias --uninstall --shell zsh', 'alias --uninstall --shell fish', 'alias --uninstall --shell sh']);
   await t.cli('again', ['alias', '--uninstall']);
 });
@@ -129,7 +129,7 @@ scenario('cli/alias', { about: 'alias: printed, installed, removed, per shell' }
 scenario('cli/service', { about: 'the systemd user service: print, install, status, uninstall' }, async (t) => {
   t.config(pool(t));
   await all(t, ['service', 'service print', 'service install', 'service status', 'service nonsense']);
-  t.record('unit', t.files('.config/systemd/user/teamclaude.service'));
+  t.record('unit', t.files('.config/systemd/user/teamrouter.service') ?? t.files('.config/systemd/user/teamclaude.service'));
   t.write('/mnt/unit-active', '');
   await t.cli('status when active', ['service', 'status']);
   await t.cli('print with a config', ['service', 'print'], { env: { TEAMCLAUDE_CONFIG: '/mnt/home/a "quoted" $name.json' } });
@@ -144,17 +144,17 @@ scenario('cli/deploy', { about: 'the read-only commands of deploy' }, async (t) 
 
 scenario('cli/update', { about: 'update: current, a newer version, no registry' }, async (t, p) => {
   t.config(pool(t));
-  p.on({ host: 'index.crates.io' }, { body: `${JSON.stringify({ name: 'teamclaude-rs', vers: OWN, cksum: '0'.repeat(64), yanked: false })}\n` });
+  p.on({ host: 'index.crates.io' }, { body: `${JSON.stringify({ name: 'teamrouter-rs', vers: OWN, cksum: '0'.repeat(64), yanked: false })}\n` });
   await t.cli('current', ['update'], { cmd: placed(t) });
   publish(p, '9.9.9');
   await t.cli('newer', ['update'], { cmd: placed(t) });
   // Where the program was: the new one here, the sample itself there, whose npm is a stand-in.
-  await t.cli('newer, in its place', ['version'], { cmd: t.side.cmd.length > 1 ? t.side.cmd : [`${HOME}/../opt/bin/teamclaude`] });
+  await t.cli('newer, in its place', ['version'], { cmd: t.side.cmd.length > 1 ? t.side.cmd : [`${HOME}/../opt/bin/teamrouter`] });
   unreachable(p);
   await t.cli('registry down', ['update'], { cmd: placed(t) });
 });
 
-scenario('cli/import', { about: 'import: a file, inline JSON, a pooled token, a refused one, names' }, async (t, p) => {
+scenario('cli/import', { fresh: true, about: 'import: a file, inline JSON, a pooled token, a refused one, names' }, async (t, p) => {
   t.write('~/.claude/.credentials.json', { claudeAiOauth: { accessToken: 'sk-ant-oat01-a-1', refreshToken: 'sk-ant-ort01-a-1', expiresAt: t.in('8h'), refreshTokenExpiresAt: t.in('20d'), subscriptionType: 'max', rateLimitTier: 'default_claude_max_20x' } });
   await t.cli('default file', ['import']);
   await t.cli('again', ['import']);

@@ -13,11 +13,11 @@ fn truncate(s: &str, max: usize) -> String {
     if utf16_len(s) <= max { s.to_string() } else { format!("{}…", utf16_slice(s, 0, max - 1)) }
 }
 
-/// `teamclaude <pos>/<total> <name>`; `index` is 0-based.
+/// `teamrouter <pos>/<total> <name>`; `index` is 0-based.
 pub fn format_terminal_title(index: usize, total: usize, name: Option<&str>) -> String {
     let position = if total > 0 { format!("{}/{total}", index + 1) } else { "0/0".into() };
     let who = name.filter(|n| !n.is_empty()).map(|n| format!(" {}", truncate(n, NAME_WIDTH))).unwrap_or_default();
-    format!("teamclaude {position}{who}")
+    format!("teamrouter {position}{who}")
 }
 
 /// The OSC 0 sequence, with control characters blanked so a crafted name cannot break out of it.

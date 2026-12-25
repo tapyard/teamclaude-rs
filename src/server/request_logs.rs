@@ -233,7 +233,7 @@ pub fn open_request_log(log_dir: &Path, level: LogLevel, max_body_bytes: f64) ->
     UNWRITTEN.set(UNWRITTEN.get() + 1);
     tokio::task::spawn_local(async move {
         if let Err(err) = writer.run(path).await {
-            console_error!("[TeamClaude] Request log {name} abandoned: {}", err.message);
+            console_error!("[TeamRouter] Request log {name} abandoned: {}", err.message);
         }
         writer.done.set(true);
         writer.changed.notify_waiters();

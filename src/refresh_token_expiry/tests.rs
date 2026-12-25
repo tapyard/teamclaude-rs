@@ -229,7 +229,7 @@ fn the_warning_line_names_the_command_of_the_provider() {
     assert_eq!(
         warning(json!({"provider": "codex", "refreshTokenExpiresAt": NOW + 2.0 * DAY + H})),
         Some(format!(
-            "refresh token expires in 2 days ({}) \u{2014} run: teamclaude login --codex",
+            "refresh token expires in 2 days ({}) \u{2014} run: teamrouter login --codex",
             local_date(NOW + 2.0 * DAY + H)
         ))
     );
@@ -248,7 +248,7 @@ fn a_long_lived_account_counts_down_to_the_token_itself() {
     assert_eq!(
         refresh_token_expiry_warning(&account(9.0 * DAY + H), NOW).unwrap(),
         format!(
-            "long-lived token expires in 9 days ({}) \u{2014} run: teamclaude login --long-lived",
+            "long-lived token expires in 9 days ({}) \u{2014} run: teamrouter login --long-lived",
             local_date(NOW + 9.0 * DAY + H)
         )
     );
@@ -262,10 +262,10 @@ fn a_long_lived_account_counts_down_to_the_token_itself() {
     assert!(!with("refreshTokenExpiresAt", json!(NOW + DAY), 200.0 * DAY).unwrap().warn);
     assert_eq!(with("status", json!("error"), DAY), None);
     assert_eq!(with("expiresAt", json!(null), 0.0), None);
-    assert_eq!(login_command_for(&account(DAY)), "teamclaude login --long-lived");
+    assert_eq!(login_command_for(&account(DAY)), "teamrouter login --long-lived");
     let mut plain = account(DAY);
     plain["longLived"] = json!(false);
-    assert_eq!(login_command_for(&plain), "teamclaude login");
+    assert_eq!(login_command_for(&plain), "teamrouter login");
 }
 
 /// A warner and the lines it logged.
@@ -295,9 +295,9 @@ fn one_line_per_account_per_day() {
     ]);
     let expect = |soon: &str, codex: &str| {
         [
-            format!("[TeamClaude] Account \"soon@x.com\": its refresh token {soon} \u{2014} run: teamclaude login"),
+            format!("[TeamRouter] Account \"soon@x.com\": its refresh token {soon} \u{2014} run: teamrouter login"),
             format!(
-                "[TeamClaude] Account \"codex@x.com\": its refresh token {codex} \u{2014} run: teamclaude login --codex"
+                "[TeamRouter] Account \"codex@x.com\": its refresh token {codex} \u{2014} run: teamrouter login --codex"
             ),
         ]
     };
@@ -360,7 +360,7 @@ fn a_long_lived_tokens_end_is_logged_in_its_own_words() {
     assert_eq!(
         check(),
         [
-            "[TeamClaude] Account \"year\": its long-lived token expires in 9 days \u{2014} run: teamclaude login --long-lived"
+            "[TeamRouter] Account \"year\": its long-lived token expires in 9 days \u{2014} run: teamrouter login --long-lived"
         ]
     );
     time.advance(H);

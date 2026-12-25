@@ -153,7 +153,7 @@ impl Parts {
             Ok(adaptive) => manager.set_adaptive(&adaptive),
             // Applied, it would turn every adaptive score into NaN.
             Err(err) => console_error!(
-                "[TeamClaude] Bad adaptiveDistribution setting in {}, keeping the current one: {}",
+                "[TeamRouter] Bad adaptiveDistribution setting in {}, keeping the current one: {}",
                 get_config_path().display(),
                 err.message
             ),

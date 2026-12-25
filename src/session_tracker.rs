@@ -836,7 +836,7 @@ impl SessionTracker {
         pins.into_iter().map(|p| p.idx).collect()
     }
 
-    /// Delete every pin naming this account (`teamclaude release`). Returns how many live conversations held one.
+    /// Delete every pin naming this account (`teamrouter release`). Returns how many live conversations held one.
     pub fn release_account(&mut self, account_index: i64, now: f64) -> usize {
         let ttl = self.known_ttl_ms;
         let mut released = 0;

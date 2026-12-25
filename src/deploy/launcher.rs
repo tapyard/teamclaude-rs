@@ -110,7 +110,7 @@ fn node_too_old(version: &str) -> bool {
 pub fn discover_bootstrap(options: Discover) -> Result<Bootstrap> {
     let Discover { exec_path, node_version, path_env, require_node, run, .. } = &options;
     let mut node_error = None;
-    let too_old = |version: &str| format!("teamclaude deploy requires Node.js 20 or newer; found {version}");
+    let too_old = |version: &str| format!("teamrouter deploy requires Node.js 20 or newer; found {version}");
     if let Some(version) = node_version
         && node_too_old(version)
     {
@@ -129,7 +129,7 @@ pub fn discover_bootstrap(options: Discover) -> Result<Bootstrap> {
         None => {
             let missing = exec_path.clone().unwrap_or_else(|| "none on PATH".into());
             node_error.get_or_insert(format!(
-                "teamclaude deploy requires Node.js 20 or newer; no executable Node: {missing}"
+                "teamrouter deploy requires Node.js 20 or newer; no executable Node: {missing}"
             ));
         }
         Some(node) if node_version.is_none() => {

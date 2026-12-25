@@ -1,22 +1,22 @@
 # Proxy modes
 
-Two independent things, both about how the traffic physically travels: how `claude` reaches TeamClaude, and how TeamClaude reaches Anthropic.
+Two independent things, both about how the traffic physically travels: how `claude` reaches TeamRouter, and how TeamRouter reaches Anthropic.
 
 ## MITM proxy mode (default)
 
-The plain reverse-proxy only intercepts what `ANTHROPIC_BASE_URL` covers. Some Claude Code features (e.g. the **Claude Design MCP**) use a **hardcoded** `https://api.anthropic.com` URL that ignores that variable, so they bypass the proxy. MITM proxy mode captures those too, which is why it's the default for `teamclaude run` (and the shell alias):
+The plain reverse-proxy only intercepts what `ANTHROPIC_BASE_URL` covers. Some Claude Code features (e.g. the **Claude Design MCP**) use a **hardcoded** `https://api.anthropic.com` URL that ignores that variable, so they bypass the proxy. MITM proxy mode captures those too, which is why it's the default for `teamrouter run` (and the shell alias):
 
 ```bash
-teamclaude run -- <claude args...>
+teamrouter run -- <claude args...>
 ```
 
 To opt out and route via `ANTHROPIC_BASE_URL` only, pass `--no-mitm`:
 
 ```bash
-teamclaude run --no-mitm -- <claude args...>
+teamrouter run --no-mitm -- <claude args...>
 ```
 
-MITM mode launches claude pointed at TeamClaude as an **HTTPS forward proxy** (`HTTPS_PROXY`) and trusts a locally-generated CA (`NODE_EXTRA_CA_CERTS`). For an intercepted host, TeamClaude **terminates** the tunnel with a real HTTP/2 server (HTTP/1.1 clients are handled too) presenting its local leaf, then **forwards each request with a buffering, retrying client** — the same path the base URL mode uses. On each request it:
+MITM mode launches claude pointed at TeamRouter as an **HTTPS forward proxy** (`HTTPS_PROXY`) and trusts a locally-generated CA (`NODE_EXTRA_CA_CERTS`). For an intercepted host, TeamRouter **terminates** the tunnel with a real HTTP/2 server (HTTP/1.1 clients are handled too) presenting its local leaf, then **forwards each request with a buffering, retrying client** — the same path the base URL mode uses. On each request it:
 
 - injects the active account's real credential, dropping any client `x-api-key`: OAuth accounts get `authorization: Bearer …`, API-key accounts get `x-api-key`;
 - rewrites the **`account_uuid`** inside `metadata.user_id` to the active account's UUID (so the body agrees with the injected token);
@@ -36,15 +36,15 @@ The privacy consents always use the client login too, including with `proxy.cont
 
 ### Trust model
 
-- The CA is generated locally, stored in the config dir, and trusted **only** by the claude process you launch via `teamclaude run` (through `NODE_EXTRA_CA_CERTS`) — it is **never** added to your system trust store. The leaf private key is `0600`; the CA private key is never written to disk.
-- TeamClaude still verifies the **real** Anthropic certificate on the upstream leg.
+- The CA is generated locally, stored in the config dir, and trusted **only** by the claude process you launch via `teamrouter run` (through `NODE_EXTRA_CA_CERTS`) — it is **never** added to your system trust store. The leaf private key is `0600`; the CA private key is never written to disk.
+- TeamRouter still verifies the **real** Anthropic certificate on the upstream leg.
 - Plain-HTTP forwarding consumes `x-api-key` values matching the shared proxy key or a configured client key instead of sending them to the destination. Unrelated application API keys remain intact, including on key-exempt loopback connections and when no proxy key is configured.
-- The chain is renewed when the leaf no longer names every intercepted host (the first Codex account adds `chatgpt.com`) or either certificate has under 30 days left. Since the CA key is not kept, a renewal always brings a new CA. So while the proxy runs, `teamclaude env` and `teamclaude run` keep the stored chain, which is the one the proxy presents, and print a warning that a renewal is due. Restart the proxy to renew it: a starting server renews a stored chain that falls short before it opens its port. Until then, a host that an account added since the start needs (`chatgpt.com` for the first Codex account) is intercepted only if the certificate the proxy presents already names it. Otherwise it is tunnelled untouched, so its client runs on its own login and nothing is pooled or booked, and a `CONNECT` whose pin names an account of that host's provider, or an API-key account with an `upstream` of its own, is refused with `503`; the proxy logs both. A [session pin](routing.md#move-one-running-session) is not on the `CONNECT`, so it does not stop that tunnel, and applies to that host only after the restart. Clients launched before a renewal still trust the old CA and need a restart of their own.
+- The chain is renewed when the leaf no longer names every intercepted host (the first Codex account adds `chatgpt.com`) or either certificate has under 30 days left. Since the CA key is not kept, a renewal always brings a new CA. So while the proxy runs, `teamrouter env` and `teamrouter run` keep the stored chain, which is the one the proxy presents, and print a warning that a renewal is due. Restart the proxy to renew it: a starting server renews a stored chain that falls short before it opens its port. Until then, a host that an account added since the start needs (`chatgpt.com` for the first Codex account) is intercepted only if the certificate the proxy presents already names it. Otherwise it is tunnelled untouched, so its client runs on its own login and nothing is pooled or booked, and a `CONNECT` whose pin names an account of that host's provider, or an API-key account with an `upstream` of its own, is refused with `503`; the proxy logs both. A [session pin](routing.md#move-one-running-session) is not on the `CONNECT`, so it does not stop that tunnel, and applies to that host only after the restart. Clients launched before a renewal still trust the old CA and need a restart of their own.
 
 Verify the proxy and CA without any credentials — the proxy always answers a built-in test host:
 
 ```bash
-# (with the server running and certs generated, e.g. after one `teamclaude run`)
+# (with the server running and certs generated, e.g. after one `teamrouter run`)
 curl --proxy http://localhost:3456 --cacert ~/.config/teamclaude-ca.pem https://www.example.org/
 # → {"teamclaude":"mitm-proxy-ok","host":"www.example.org",...}
 ```
@@ -52,7 +52,7 @@ curl --proxy http://localhost:3456 --cacert ~/.config/teamclaude-ca.pem https://
 ## Upstream proxy
 
 For a host that has **no direct route to the internet** — the corporate case, where
-every outbound connection must go through an HTTP proxy. Without it TeamClaude
+every outbound connection must go through an HTTP proxy. Without it TeamRouter
 fails with `connect ETIMEDOUT` on the first upstream request, even though Claude
 Code itself works ([#155](https://github.com/KarpelesLab/teamclaude/issues/155)).
 
@@ -66,7 +66,7 @@ restart.
 
 - Covers **all** Anthropic-bound traffic: request forwarding, OAuth login, token
   refresh, profile and usage lookups, and (since per-account routing landed)
-  `teamclaude api`, which used to go direct. A proxy that covered only some of
+  `teamrouter api`, which used to go direct. A proxy that covered only some of
   them would leave you able to refresh an account but not add one, or the
   reverse.
 - `HTTPS_PROXY` / `ALL_PROXY` are picked up automatically when the config sets
@@ -76,8 +76,8 @@ restart.
   silently in force.
 - `NO_PROXY` (or `noProxy`) exempts hosts by suffix; `"upstreamProxy": false`
   ignores the environment entirely.
-- **A proxy that is this server is refused.** `teamclaude env` exports
-  `HTTPS_PROXY` pointing at TeamClaude, so a server or CLI started from that
+- **A proxy that is this server is refused.** `teamrouter env` exports
+  `HTTPS_PROXY` pointing at TeamRouter, so a server or CLI started from that
   shell would inherit itself as its egress proxy — every upstream call would
   re-enter the proxy and be answered for whichever account it selected, silently
   (a usage probe would then store that one account's quota under all of them).
@@ -87,7 +87,7 @@ restart.
   ciphertext only, and certificate verification is unchanged. A proxy that
   intercepts TLS needs its CA in `NODE_EXTRA_CA_CERTS`.
 - SOCKS URLs are refused here (`http` `CONNECT` only), as is `https://` to the
-  proxy itself: TeamClaude does not speak TLS *to* the proxy, and accepting the
+  proxy itself: TeamRouter does not speak TLS *to* the proxy, and accepting the
   scheme would send the `CONNECT` (credentials included) in plaintext to port
   443. Write `http://host:port` — the tunnel through it is end-to-end TLS
   regardless. (SOCKS **is** supported one level down, per account: see
@@ -107,9 +107,9 @@ does the opposite: it pins **one** account to its own proxy and leaves the rest
 untouched.
 
 ```bash
-teamclaude login --name "waffles@example.com" --routing "socks5h://alice:s3cret@proxy.example.com:1080"
-teamclaude routing waffles@example.com socks5h://alice:s3cret@proxy.example.com:1080
-teamclaude routing waffles@example.com none   # back to the fleet path
+teamrouter login --name "waffles@example.com" --routing "socks5h://alice:s3cret@proxy.example.com:1080"
+teamrouter routing waffles@example.com socks5h://alice:s3cret@proxy.example.com:1080
+teamrouter routing waffles@example.com none   # back to the fleet path
 ```
 
 ```json
@@ -146,11 +146,11 @@ for the CLI reference.
 
 ## sx.org proxy mode
 
-Off by default. Some transient `429`s key on the proxy's **outbound IP**, not the account, so rotating accounts doesn't help. To work around them, TeamClaude can route upstream requests through a residential proxy from [sx.org](https://sx.org), giving a different egress IP.
+Off by default. Some transient `429`s key on the proxy's **outbound IP**, not the account, so rotating accounts doesn't help. To work around them, TeamRouter can route upstream requests through a residential proxy from [sx.org](https://sx.org), giving a different egress IP.
 
 No sx.org account yet? Sign up through TeamClaude's referral link, **<https://sx.org/c/ufVrLW>** — it costs you nothing extra, and the referral supports TeamClaude development.
 
-Open the TUI, press **`g`** for the settings screen, and put your sx.org API key in the **sx.org API key** row (stored in `config.sx.apiKey`). TeamClaude reuses an existing active proxy port on your sx.org account, or auto-creates a residential US one, and dials the upstream through it via HTTP `CONNECT` on **both** the reverse-proxy and MITM paths.
+Open the TUI, press **`g`** for the settings screen, and put your sx.org API key in the **sx.org API key** row (stored in `config.sx.apiKey`). TeamRouter reuses an existing active proxy port on your sx.org account, or auto-creates a residential US one, and dials the upstream through it via HTTP `CONNECT` on **both** the reverse-proxy and MITM paths.
 
 The **sx.org mode** row cycles with `←`/`→`:
 

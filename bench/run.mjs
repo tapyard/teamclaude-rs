@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Memory and latency of the Node sample and of the Rust port under the same load.
 //
-//   node bench/run.mjs [--rust target/x86_64-unknown-linux-musl/release/teamclaude] [--runs 3] [--quick] [--json out.json]
+//   node bench/run.mjs [--rust target/x86_64-unknown-linux-musl/release/teamrouter] [--runs 3] [--quick] [--json out.json]
 //
 // Everything runs in a throwaway network namespace (compare/ns.sh): only loopback, fake accounts, a fake provider. The
 // server under test is pinned to one core, as on the server it is meant for; provider and clients use other cores. Each
@@ -131,7 +131,7 @@ async function life(name, command) {
   };
   writeFileSync(`${dir}/config.json`, JSON.stringify(config));
   const child = spawn('taskset', ['-c', '0', ...command, 'server', '--headless'], {
-    env: { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir, TEAMCLAUDE_CONFIG: `${dir}/config.json`, TEAMCLAUDE_DISABLE_AUTOUPDATE: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    env: { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir, TEAMROUTER_CONFIG: `${dir}/config.json`, TEAMCLAUDE_DISABLE_AUTOUPDATE: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = ''; for (const s of [child.stdout, child.stderr]) s.on('data', (c) => { output = (output + c).slice(-4000); });
   const started = performance.now();
   for (;;) {
@@ -194,7 +194,7 @@ async function main() {
 if (opt('--role') === 'provider') runProvider();
 else if (opt('--role') === 'main') await main();
 else {
-  const rust = resolve(opt('--rust', join(root, 'target/x86_64-unknown-linux-musl/release/teamclaude')));
+  const rust = resolve(opt('--rust', join(root, 'target/x86_64-unknown-linux-musl/release/teamrouter')));
   if (!existsSync(rust)) { console.error(`no binary at ${rust}; build it with scripts/build-release.sh`); process.exit(2); }
   const json = resolve(opt('--json', join(root, 'tmp/bench.json')));
   const child = spawn('unshare', ['--user', '--map-root-user', '--mount', '--net', '--pid', '--fork', '--kill-child', 'sh',

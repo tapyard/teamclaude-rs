@@ -135,7 +135,7 @@ impl Pin {
         }
         if tried.contains(&from) {
             console_log!(
-                "[TeamClaude] Pinned account \"{}\" cannot serve; this request moves to \"{}\", the next account its pin names",
+                "[TeamRouter] Pinned account \"{}\" cannot serve; this request moves to \"{}\", the next account its pin names",
                 safe_line(&from.name(), 64),
                 safe_line(&next.name(), 64)
             );
@@ -172,7 +172,7 @@ impl Pin {
             // Once per refusal: a request that only passes a cooling account by is not worth a line.
             if tried.contains(&from) {
                 console_error!(
-                    "[TeamClaude] Pinned account \"{}\" refused for billing; this request moves to \"{}\", the next account its pin names",
+                    "[TeamRouter] Pinned account \"{}\" refused for billing; this request moves to \"{}\", the next account its pin names",
                     safe_line(&from.name(), 64),
                     safe_line(&next.name(), 64)
                 );

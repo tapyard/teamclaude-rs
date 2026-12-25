@@ -67,13 +67,13 @@ async fn proxy_up(port: &Value) -> bool {
     }
 }
 
-/// `envCommand`: the export lines that point Claude Code at the proxy, for `eval "$(teamclaude env)"`. Only they go to
+/// `envCommand`: the export lines that point Claude Code at the proxy, for `eval "$(teamrouter env)"`. Only they go to
 /// stdout; all guidance goes to stderr.
 pub async fn env_command(args: &Args) -> Result<i32> {
     // Not load_or_create_config: creating a config prints a line, which the shell would evaluate.
     let Some(config) = load_config()? else {
         write_stderr(&format!(
-            "No config found at {}. Add an account first: teamclaude login\n",
+            "No config found at {}. Add an account first: teamrouter login\n",
             get_config_path().display()
         ));
         return Ok(1);
@@ -82,7 +82,7 @@ pub async fn env_command(args: &Args) -> Result<i32> {
     let use_mitm = match resolve_client_mode(&config, args.rest()) {
         Ok(mode) => mode == ClientMode::Mitm,
         Err(err) => {
-            write_stderr(&format!("teamclaude env: {}\n", err.message));
+            write_stderr(&format!("teamrouter env: {}\n", err.message));
             return Ok(1);
         }
     };
@@ -97,7 +97,7 @@ pub async fn env_command(args: &Args) -> Result<i32> {
         renewal = certs.renewal;
     }
 
-    // Same pin as `teamclaude run`, so that the two agree.
+    // Same pin as `teamrouter run`, so that the two agree.
     let account = tc_acct();
     let inherited: Vec<String> =
         ["NO_PROXY", "no_proxy"].iter().filter_map(|name| env::var(name)).filter(|v| !v.is_empty()).collect();
@@ -123,7 +123,7 @@ pub async fn env_command(args: &Args) -> Result<i32> {
     let lines = match lines {
         Ok(lines) => lines,
         Err(err) => {
-            write_stderr(&format!("teamclaude env: {} (in {})\n", err.message, get_config_path().display()));
+            write_stderr(&format!("teamrouter env: {} (in {})\n", err.message, get_config_path().display()));
             return Ok(1);
         }
     };
@@ -131,7 +131,7 @@ pub async fn env_command(args: &Args) -> Result<i32> {
 
     let mode = if use_mitm { "MITM forward-proxy" } else { "base-URL" };
     let shown_port = js::string_of(port);
-    write_stderr(&format!("# TeamClaude env: {mode} mode, localhost:{shown_port}\n"));
+    write_stderr(&format!("# TeamRouter env: {mode} mode, localhost:{shown_port}\n"));
     if !account.is_empty() {
         write_stderr(&format!("# pinned to account \"{account}\" (TC_ACCT)\n"));
         // A warning only: the list can change before the shell is used. A comma list is checked name by name.
@@ -144,13 +144,13 @@ pub async fn env_command(args: &Args) -> Result<i32> {
             ));
         } else if resolve_config_pin(&config, &account).is_some_and(|a| truthy(&a["cordoned"])) {
             write_stderr(&format!(
-                "# warning: account \"{account}\" is cordoned — it takes no new conversations (teamclaude uncordon {account} puts it back)\n"
+                "# warning: account \"{account}\" is cordoned — it takes no new conversations (teamrouter uncordon {account} puts it back)\n"
             ));
         }
     }
     // The flag that reproduces this mode whatever the config's default says.
     let flag = if use_mitm { " --mitm" } else { " --no-mitm" };
-    write_stderr(&format!("# apply to this shell:  eval \"$(teamclaude env{flag})\"\n"));
+    write_stderr(&format!("# apply to this shell:  eval \"$(teamrouter env{flag})\"\n"));
     let default = if config["defaultClientMode"] == "base-url" { "base-URL" } else { "MITM" };
     write_stderr(&format!(
         "# default mode is {default} (config defaultClientMode; the TUI settings screen toggles it)\n"
@@ -161,7 +161,7 @@ pub async fn env_command(args: &Args) -> Result<i32> {
         ));
     }
     if !up {
-        write_stderr(&format!("# note: proxy not running on port {shown_port} — start it with: teamclaude server\n"));
+        write_stderr(&format!("# note: proxy not running on port {shown_port} — start it with: teamrouter server\n"));
     }
     if !key.is_empty() {
         write_stderr(&format!(
@@ -200,7 +200,7 @@ pub async fn run_command(args: &Args) -> Result<i32> {
     let use_mitm = match resolve_client_mode(&config, tc_flags) {
         Ok(mode) => mode == ClientMode::Mitm,
         Err(err) => {
-            console_error!("[TeamClaude] {}", err.message);
+            console_error!("[TeamRouter] {}", err.message);
             return Ok(1);
         }
     };
@@ -220,7 +220,7 @@ pub async fn run_command(args: &Args) -> Result<i32> {
     // A pinned launch is a new conversation, which a cordoned account takes none of.
     if !account.is_empty() && resolve_config_pin(&config, &account).is_some_and(|a| truthy(&a["cordoned"])) {
         console_error!(
-            "[TeamClaude] Account \"{account}\" is cordoned: it takes no new conversations. Pin another account, or run without TC_ACCT, or put it back with: teamclaude uncordon {account}"
+            "[TeamRouter] Account \"{account}\" is cordoned: it takes no new conversations. Pin another account, or run without TC_ACCT, or put it back with: teamrouter uncordon {account}"
         );
         return Ok(1);
     }
@@ -233,7 +233,7 @@ pub async fn run_command(args: &Args) -> Result<i32> {
             let certs = ensure_certs(&mitm_hosts(&config), true).await?;
             if let Some(renewal) = certs.renewal.filter(|r| !r.is_empty()) {
                 console_error!(
-                    "[TeamClaude] The MITM certificate {renewal}. The running proxy presents it, so it is kept; restart the proxy to renew it."
+                    "[TeamRouter] The MITM certificate {renewal}. The running proxy presents it, so it is kept; restart the proxy to renew it."
                 );
             }
             // The pin rides in the proxy URL's userinfo, the only channel an HTTPS_PROXY variable has; the password
@@ -254,34 +254,34 @@ pub async fn run_command(args: &Args) -> Result<i32> {
             child_env.set("no_proxy", no_proxy);
             if inherited.iter().any(|value| bypasses_all_hosts(value.as_deref())) {
                 console_error!(
-                    "[TeamClaude] NO_PROXY=* ignored: it would send api.anthropic.com around the proxy (no rotation). Use --no-mitm for a direct launch."
+                    "[TeamRouter] NO_PROXY=* ignored: it would send api.anthropic.com around the proxy (no rotation). Use --no-mitm for a direct launch."
                 );
             }
             child_env.set("NODE_EXTRA_CA_CERTS", certs.ca_path.to_string_lossy());
             if !account.is_empty() {
-                console_error!("[TeamClaude] Pinned to account \"{account}\" (TC_ACCT)");
+                console_error!("[TeamRouter] Pinned to account \"{account}\" (TC_ACCT)");
             } else if pinned_base {
                 console_error!(
-                    "[TeamClaude] Account pin in ANTHROPIC_BASE_URL ignored: MITM mode does not use a base URL."
+                    "[TeamRouter] Account pin in ANTHROPIC_BASE_URL ignored: MITM mode does not use a base URL."
                 );
-                console_error!("[TeamClaude] Use TC_ACCT=<account> instead — it pins in both modes.");
+                console_error!("[TeamRouter] Use TC_ACCT=<account> instead — it pins in both modes.");
             }
             child_env.remove("ANTHROPIC_BASE_URL");
         } else if !account.is_empty() {
             // Only the base URL: claude keeps its own login, which the proxy accepts from localhost.
             let pin = encode_pin_component(&account);
             child_env.set("ANTHROPIC_BASE_URL", format!("http://localhost:{shown_port}/tc-acct/{pin}"));
-            console_error!("[TeamClaude] Pinned to account \"{account}\" (TC_ACCT)");
+            console_error!("[TeamRouter] Pinned to account \"{account}\" (TC_ACCT)");
         } else if !pinned_base {
             child_env.set("ANTHROPIC_BASE_URL", format!("http://localhost:{shown_port}"));
         }
     } else if auto_fallback {
         console_error!(
-            "[TeamClaude] Proxy not running on port {shown_port} — launching claude directly (--auto-fallback; start it with: teamclaude server)"
+            "[TeamRouter] Proxy not running on port {shown_port} — launching claude directly (--auto-fallback; start it with: teamrouter server)"
         );
     } else {
-        console_error!("[TeamClaude] Proxy not running on port {shown_port}.");
-        console_error!("Start it with: teamclaude server");
+        console_error!("[TeamRouter] Proxy not running on port {shown_port}.");
+        console_error!("Start it with: teamrouter server");
         console_error!("Or pass --auto-fallback to launch claude directly (bypassing the proxy) when it is down.");
         return Ok(1);
     }
@@ -325,7 +325,7 @@ pub async fn run_command(args: &Args) -> Result<i32> {
     {
         let read = |path: &'static str| async move { import_credentials(path, &ImportOptions::default()).await };
         if let Some(hint) = local_login_hint(read, |expires_at| is_token_expired(expires_at)).await {
-            console_error!("[TeamClaude] {hint}");
+            console_error!("[TeamRouter] {hint}");
         }
     }
 

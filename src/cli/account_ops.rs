@@ -19,19 +19,20 @@ use crate::config_ops::{
     CONFIG_OP_ERROR, Priority, remove_route, rename_account, set_account_cordoned, set_account_disabled,
     set_account_ends_at, set_account_priority, upsert_route,
 };
+use crate::control_client::control_fetch;
 use crate::credential_sync::{CredentialSync, SyncOptions};
 use crate::ends_at::{describe_ends_at, parse_ends_at};
 use crate::error::{Error, Result};
 use crate::provider::{can_serve_provider, provider_of, upstream_for};
 use crate::safe_text::safe_line;
-use crate::transport::fetch::{FetchOptions, fetch};
+use crate::transport::fetch::FetchOptions;
 use crate::transport::tls::TlsOptions;
 use crate::upstream_proxy::local_listener;
 use crate::{console_error, console_log, js};
 
-const ROUTE_USAGE: &str = "Usage: teamclaude route [list]
-       teamclaude route add <name> --match \"<glob>[,<glob>]\" [--accounts \"<name-or-index>[,...]\"] [--bucket <quota-bucket>] [--color <name>]
-       teamclaude route rm <name>
+const ROUTE_USAGE: &str = "Usage: teamrouter route [list]
+       teamrouter route add <name> --match \"<glob>[,<glob>]\" [--accounts \"<name-or-index>[,...]\"] [--bucket <quota-bucket>] [--color <name>]
+       teamrouter route rm <name>
 
 A route pins model ids matching its globs to an exclusive set of accounts.
 Omit --accounts to route to all accounts (e.g. just to override --bucket).
@@ -39,9 +40,9 @@ Omit --accounts to route to all accounts (e.g. just to override --bucket).
 First matching route wins. Changes apply to a running server immediately.";
 
 const ROUTING_USAGE: &str =
-    "Usage: teamclaude routing <account-name|email> [--check]      (show the account's routing; --check tests it)
-       teamclaude routing <account-name|email> <url>          (set it; --no-check skips the proxy test)
-       teamclaude routing <account-name|email> none           (clear it)
+    "Usage: teamrouter routing <account-name|email> [--check]      (show the account's routing; --check tests it)
+       teamrouter routing <account-name|email> <url>          (set it; --no-check skips the proxy test)
+       teamrouter routing <account-name|email> none           (clear it)
 
 One account's own egress proxy: EVERY connection made for that account —
 completions, token refresh, profile and quota — tunnels through it, and no
@@ -105,7 +106,7 @@ async fn record_removal_with_callback(entry: &Value) {
 pub async fn remove_command(args: &Args) -> Result<i32> {
     load_or_create_config().await?;
     let Some(name) = word(args, 1) else {
-        console_error!("Usage: teamclaude remove <account-name|email> [--org <name|uuid>]");
+        console_error!("Usage: teamrouter remove <account-name|email> [--org <name|uuid>]");
         return Ok(1);
     };
 
@@ -227,8 +228,8 @@ fn is_integer_word(word: &str) -> bool {
 pub async fn priority_command(args: &Args) -> Result<i32> {
     load_or_create_config().await?;
     let Some(name) = word(args, 1) else {
-        console_error!("Usage: teamclaude priority <account-name|email> <n> [--org <name|uuid>]");
-        console_error!("       teamclaude priority <account-name|email> --first | --last");
+        console_error!("Usage: teamrouter priority <account-name|email> <n> [--org <name|uuid>]");
+        console_error!("       teamrouter priority <account-name|email> --first | --last");
         console_error!("Lower priority is preferred for rotation (default 0).");
         return Ok(1);
     };
@@ -279,7 +280,7 @@ pub async fn rename_command(args: &Args) -> Result<i32> {
     load_or_create_config().await?;
     let new_name = word(args, 2).filter(|w| !w.starts_with("--"));
     let (Some(name), Some(new_name)) = (word(args, 1), new_name) else {
-        console_error!("Usage: teamclaude rename <account-name|email> <new-name> [--org <name|uuid>]");
+        console_error!("Usage: teamrouter rename <account-name|email> <new-name> [--org <name|uuid>]");
         return Ok(1);
     };
 
@@ -300,7 +301,7 @@ pub async fn rename_command(args: &Args) -> Result<i32> {
 /// The account name of `enable`, `disable`, `cordon` and `uncordon`, or their usage.
 fn flag_target<'a>(args: &'a Args, verb: &str) -> Result<&'a str> {
     word(args, 1).ok_or_else(|| {
-        console_error!("Usage: teamclaude {verb} <account-name|email> [--org <name|uuid>]");
+        console_error!("Usage: teamrouter {verb} <account-name|email> [--org <name|uuid>]");
         Error::exit(1)
     })
 }
@@ -340,7 +341,7 @@ pub async fn set_cordoned_command(args: &Args, cordoned: bool) -> Result<i32> {
     let account = at.and_then(|at| accounts.get(at)).cloned().unwrap_or_default();
     if cordoned {
         console_log!(
-            "Cordoned account \"{}\": no new conversations go to it; the ones already on it stay until they finish (teamclaude status shows how many are left)",
+            "Cordoned account \"{}\": no new conversations go to it; the ones already on it stay until they finish (teamrouter status shows how many are left)",
             name_of(&account)
         );
     } else {
@@ -365,8 +366,8 @@ pub async fn set_cordoned_command(args: &Args, cordoned: bool) -> Result<i32> {
 // ── ends ─────────────────────────────────────────────────────
 
 fn ends_usage() {
-    console_error!("Usage: teamclaude ends <account-name|email> <time> [--org <name|uuid>]");
-    console_error!("       teamclaude ends <account-name|email> --clear");
+    console_error!("Usage: teamrouter ends <account-name|email> <time> [--org <name|uuid>]");
+    console_error!("       teamrouter ends <account-name|email> --clear");
     console_error!("<time> is an ISO 8601 date or date-time (2026-12-01, 2026-12-01T09:00:00Z) or epoch");
     console_error!("milliseconds. A date alone is the start of that day in local time.");
 }
@@ -430,18 +431,18 @@ pub async fn release_command(args: &Args) -> Result<i32> {
     let config = load_or_create_config().await?;
     let port = shown(&config["proxy"], "port");
     let Some(name) = word(args, 1).filter(|w| !w.starts_with('-')) else {
-        console_error!("Usage: teamclaude release <account-name|email>");
+        console_error!("Usage: teamrouter release <account-name|email>");
         return Ok(1);
     };
 
     let mut request = FetchOptions::post_json(&json!({"account": name}));
     request.headers.set("x-api-key", shown(&config["proxy"], "apiKey"));
     request.method = "POST".into();
-    let response = match fetch(&format!("http://localhost:{port}/teamclaude/account-release"), request).await {
+    let response = match control_fetch(&format!("http://localhost:{port}"), "/account-release", request).await {
         Ok(response) => response,
         Err(err) => {
             console_error!("Cannot connect to proxy at localhost:{port}");
-            console_error!("Is the server running? Start with: teamclaude server");
+            console_error!("Is the server running? Start with: teamrouter server");
             console_error!("Details: {}", err.message);
             return Ok(1);
         }
@@ -460,7 +461,7 @@ pub async fn release_command(args: &Args) -> Result<i32> {
     );
     if js::truthy(&data["stillCurrent"]) {
         console_log!(
-            "Session distribution is off and \"{account}\" is the current account, so traffic stays on it until you run: teamclaude switch <other>"
+            "Session distribution is off and \"{account}\" is the current account, so traffic stays on it until you run: teamrouter switch <other>"
         );
     }
     Ok(0)

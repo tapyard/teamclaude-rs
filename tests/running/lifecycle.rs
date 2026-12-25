@@ -21,7 +21,7 @@ async fn a_port_in_use_is_said_and_ends_the_program() {
     let ended = spawn::run(&dir, &["server"]).await;
     assert_eq!(ended.status.code(), Some(1));
     assert!(ended.stderr.contains(&format!("Port {port} is already in use")), "{}", ended.stderr);
-    assert!(ended.stderr.contains("teamclaude status"));
+    assert!(ended.stderr.contains("teamrouter status"));
     assert!(!dir.join("config-crash.log").exists(), "it is no crash");
 }
 
@@ -73,7 +73,7 @@ async fn missing_ids_are_written_at_the_start_and_only_then() {
     accounts[2]["id"] = json!("dup");
     let config = json!({"proxy": {"apiKey": "tc-test"}, "upstream": "https://api.anthropic.com", "accounts": accounts});
     let (dir, first, _) = started_once(TempDir::new(), config).await;
-    let saved = teamclaude::js::parse(&first).unwrap();
+    let saved = teamrouter::js::parse(&first).unwrap();
     let minted = ids(&saved);
     assert!(minted.iter().all(|id| !id.is_empty()), "{minted:?}");
     assert!(minted[1] == "dup" && minted[0] != "dup" && minted[2] != "dup" && minted[0] != minted[2], "{minted:?}");
@@ -82,13 +82,13 @@ async fn missing_ids_are_written_at_the_start_and_only_then() {
 
     // The file goes out compact and a save would indent it, so the same bytes mean that nothing was written. A lock
     // held by a live process, this one, would hold up a start that took it.
-    let holder = json!({"pid": std::process::id(), "at": teamclaude::clock::now_ms(), "token": "held"}).to_string();
+    let holder = json!({"pid": std::process::id(), "at": teamrouter::clock::now_ms(), "token": "held"}).to_string();
     dir.write("config.json.lock", &holder);
     let (dir, second, printed) = started_once(dir, saved.clone()).await;
     let mut written = saved;
     // The one field the harness changes between the two starts.
-    written["proxy"]["port"] = teamclaude::js::parse(&second).unwrap()["proxy"]["port"].clone();
-    assert_eq!(second, teamclaude::js::stringify(&written));
+    written["proxy"]["port"] = teamrouter::js::parse(&second).unwrap()["proxy"]["port"].clone();
+    assert_eq!(second, teamrouter::js::stringify(&written));
     assert_eq!(dir.read("config.json.lock"), holder);
     assert!(!printed.contains("still held"), "{printed}");
 }
@@ -109,7 +109,7 @@ async fn a_save_that_lands_between_the_read_and_the_lock_is_kept() {
     let path = dir.write("config.json", with(without));
     // The start finds the lock held, after a first read that saw no ids; what the holder saves meanwhile is what it
     // must read under the lock.
-    let holder = json!({"pid": std::process::id(), "at": teamclaude::clock::now_ms(), "token": "held"}).to_string();
+    let holder = json!({"pid": std::process::id(), "at": teamrouter::clock::now_ms(), "token": "held"}).to_string();
     let lock = dir.write("config.json.lock", &holder);
     let mut child = spawn::command(&dir).args(["server", "--headless"]).spawn().unwrap();
     // It polls the lock with files of its own beside it: the first one shows that it waits.
@@ -134,10 +134,10 @@ async fn a_save_that_lands_between_the_read_and_the_lock_is_kept() {
         }
     };
     within("the port opens", up).await;
-    let answer = get(port, "/teamclaude/status", &[("x-api-key", "tc-test")]).await.json();
+    let answer = get(port, "/teamrouter/status", &[("x-api-key", "tc-test")]).await.json();
     let names: Vec<&Value> = answer["accounts"].as_array().unwrap().iter().map(|a| &a["name"]).collect();
     assert_eq!(names, ["a", "b", "c"]);
-    assert_eq!(ids(&teamclaude::js::parse(&dir.read("config.json")).unwrap()), ["a-id", "b-id", "c-id"]);
+    assert_eq!(ids(&teamrouter::js::parse(&dir.read("config.json")).unwrap()), ["a-id", "b-id", "c-id"]);
     child.kill().await.unwrap();
 }
 
@@ -160,7 +160,7 @@ async fn streaming(proxy: Value) -> (FakeUpstream, Gate, ServerProcess, RawClien
     (upstream, gate, server, client)
 }
 
-const DRAINING: &str = "[TeamClaude] Draining";
+const DRAINING: &str = "[TeamRouter] Draining";
 
 async fn exit_code(server: &mut ServerProcess) -> Option<i32> {
     within("the server ends", server.exited()).await.code()
@@ -208,7 +208,7 @@ async fn status_says_which_program_answers() {
     let shown = status(&server).await["server"].clone();
     // Clients decide by it what a server can do, so it is the version of the original.
     assert_eq!(shown["version"], "1.1.34");
-    assert_eq!(shown["implementation"], json!({"name": "teamclaude-rs", "version": env!("CARGO_PKG_VERSION")}));
+    assert_eq!(shown["implementation"], json!({"name": "teamrouter-rs", "version": env!("CARGO_PKG_VERSION")}));
     assert_eq!(shown["pid"], server.pid);
     assert!(shown["startedAt"].is_string() && shown["updateAvailable"].is_boolean(), "{shown}");
     assert!(shown["versionLabel"].as_str().is_some_and(|label| !label.trim().is_empty()), "{shown}");
@@ -218,7 +218,7 @@ async fn status_says_which_program_answers() {
 #[tokio::test(flavor = "local")]
 async fn a_chain_that_ends_soon_is_renewed_before_the_port_opens() {
     let hosts: Vec<String> = ["127.0.0.1", "api.anthropic.com", "www.example.org"].map(String::from).into();
-    let stale = teamclaude::x509::generate_cert_chain_for(&hosts, 3650.0, 10.0).unwrap();
+    let stale = teamrouter::x509::generate_cert_chain_for(&hosts, 3650.0, 10.0).unwrap();
     let dir = TempDir::new();
     dir.write("teamclaude-ca.pem", &stale.ca_cert_pem);
     dir.write("teamclaude-leaf.pem", &stale.leaf_cert_pem);
@@ -289,7 +289,7 @@ async fn a_bad_proxy_in_the_file_neither_ends_the_server_nor_keeps_it_from_savin
     let config = json!({"upstream": "http://127.0.0.1:9", "accounts": [{"name": "a", "type": "apikey", "apiKey": "k1", "priority": 1}]});
     let server = serve(config).await;
     super::edit(&server, |config| config["upstreamProxy"] = json!("socks5://user:secret@x:1"));
-    let changed = post(server.port, "/teamclaude/priority", &[], &json!({"account": "a", "priority": 3})).await;
+    let changed = post(server.port, "/teamrouter/priority", &[], &json!({"account": "a", "priority": 3})).await;
     assert_eq!(changed.status, 200, "{}", changed.text());
     assert_eq!(on_disk(&server)["accounts"][0]["priority"], 3);
     super::reload(&server).await;
@@ -300,7 +300,7 @@ async fn a_bad_proxy_in_the_file_neither_ends_the_server_nor_keeps_it_from_savin
 
 /// What the proxy's own test host answers inside a tunnel to a client that trusts only `ca`.
 async fn through_the_test_host(port: u16, ca: &str) -> String {
-    use teamclaude::transport::tls::{TlsOptions, connect};
+    use teamrouter::transport::tls::{TlsOptions, connect};
     let mut client = RawClient::connect(port).await;
     client.send("CONNECT www.example.org:443 HTTP/1.1\r\nHost: www.example.org:443\r\n\r\n").await;
     assert!(client.read_head().await.unwrap().starts_with("HTTP/1.1 200 "));

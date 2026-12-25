@@ -1,4 +1,4 @@
-//! `teamclaude login` and `import` as the program runs them. The cases that need the Anthropic endpoints to answer are
+//! `teamrouter login` and `import` as the program runs them. The cases that need the Anthropic endpoints to answer are
 //! in `src/cli/login/tests.rs`, where `fetch` can be stood in for.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "a failure here is a failed test")]
@@ -17,15 +17,15 @@ use tokio::net::TcpListener;
 use tokio::process::Child;
 
 fn write_config(dir: &TempDir, config: &Value) {
-    dir.write("config.json", teamclaude::js::stringify(config));
+    dir.write("config.json", teamrouter::js::stringify(config));
 }
 
 fn read_config(dir: &TempDir) -> Value {
-    teamclaude::js::parse(&dir.read("config.json")).expect("a config of valid JSON")
+    teamrouter::js::parse(&dir.read("config.json")).expect("a config of valid JSON")
 }
 
 fn an_hour_on() -> f64 {
-    teamclaude::clock::now_ms() + 3_600_000.0
+    teamrouter::clock::now_ms() + 3_600_000.0
 }
 
 fn oauth_y() -> Value {
@@ -134,7 +134,7 @@ async fn import_saves_onto_a_fresh_read_of_the_config() {
             let mut rotated = config();
             rotated["accounts"][0]["refreshToken"] = json!("y-rt-rotated");
             rotated["accounts"][0]["accessToken"] = json!("y-at-rotated");
-            std::fs::write(&path, teamclaude::js::stringify(&rotated)).expect("rotate the token");
+            std::fs::write(&path, teamrouter::js::stringify(&rotated)).expect("rotate the token");
             let _ = socket.write_all(b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n").await;
         }
     });
@@ -530,7 +530,7 @@ async fn login_long_lived_runs_the_long_lived_paste_flow() {
     let url = url.unwrap_or_else(|| panic!("no authorize URL printed:\n{}", shown(&res)));
     assert!(url.contains("&scope=user%3Ainference&"), "{url}");
     assert!(res.stderr.contains("No authorization code provided"), "{}", res.stderr);
-    assert!(res.stderr.contains("  teamclaude login --token An ordinary login"), "{}", res.stderr);
+    assert!(res.stderr.contains("  teamrouter login --token An ordinary login"), "{}", res.stderr);
     assert_eq!(code(&res), Some(1));
 }
 

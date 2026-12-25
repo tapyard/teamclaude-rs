@@ -216,11 +216,11 @@ impl AccountManager {
                 self.advisor_narrow_log_at.set(now + 60_000.0);
                 if prefer {
                     console_log!(
-                        "[TeamClaude] Advisor model \"{model}\" is served by {eligible} of {of} accounts — advisorEligibility is \"prefer\", routing by request model only"
+                        "[TeamRouter] Advisor model \"{model}\" is served by {eligible} of {of} accounts — advisorEligibility is \"prefer\", routing by request model only"
                     );
                 } else {
                     console_log!(
-                        "[TeamClaude] Advisor model \"{model}\" narrows selection to {eligible} of {of} accounts — set advisorEligibility to \"prefer\" to route by request model instead"
+                        "[TeamRouter] Advisor model \"{model}\" narrows selection to {eligible} of {of} accounts — set advisorEligibility to \"prefer\" to route by request model instead"
                     );
                 }
             }
@@ -392,7 +392,7 @@ impl AccountManager {
                     "and no account is available for the request model either, so no account was selected"
                 };
                 console_log!(
-                    "[TeamClaude] No account eligible for advisor model \"{}\" — {how}",
+                    "[TeamRouter] No account eligible for advisor model \"{}\" — {how}",
                     safe_line(advisor, 64)
                 );
             }

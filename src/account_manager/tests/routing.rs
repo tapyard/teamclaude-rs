@@ -303,7 +303,7 @@ fn total(with_paths: bool) -> Tally {
 }
 
 fn tables() -> Value {
-    js::parse(include_str!("../../../tests/fixtures/routing-tables.json")).unwrap()
+    js::parse(&crate::support::renamed(include_str!("../../../tests/fixtures/routing-tables.json"))).unwrap()
 }
 
 fn text(v: &Value) -> &str {

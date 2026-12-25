@@ -219,10 +219,10 @@ impl Prober {
             });
             self.timer.replace(Some(timer));
             let seconds = to_string(round(interval_ms / 1000.0));
-            (self.with.log)(&format!("[TeamClaude] Quota probe enabled (every {seconds}s)"));
+            (self.with.log)(&format!("[TeamRouter] Quota probe enabled (every {seconds}s)"));
         } else if was_on {
             self.next_run_at.set(None);
-            (self.with.log)("[TeamClaude] Quota probe disabled");
+            (self.with.log)("[TeamRouter] Quota probe disabled");
         }
     }
 

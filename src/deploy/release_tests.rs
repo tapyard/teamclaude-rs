@@ -87,7 +87,7 @@ impl Unit {
         let line = self.command_line().unwrap();
         self.seen.replace(self.process_of(&line));
         let mut words = line.split(' ');
-        match std::process::Command::new(words.next().unwrap()).args(words).output() {
+        match output_of(std::process::Command::new(words.next().unwrap()).args(words)) {
             Ok(output) => String::from_utf8_lossy(&output.stdout).trim().to_string(),
             Err(_) => String::new(),
         }
@@ -157,6 +157,17 @@ impl Unit {
             _ => {}
         }
         result(0, "", "")
+    }
+}
+
+/// The output of a program which the deployment wrote a moment ago: a child that another test forked meanwhile may hold it open
+/// for writing until its own exec.
+fn output_of(command: &mut std::process::Command) -> std::io::Result<std::process::Output> {
+    loop {
+        match command.output() {
+            Err(err) if err.kind() == std::io::ErrorKind::ExecutableFileBusy => std::thread::yield_now(),
+            done => return done,
+        }
     }
 }
 
@@ -313,9 +324,9 @@ impl Machine {
         self.unit.start();
     }
 
-    /// What `teamclaude status` prints.
+    /// What `teamrouter status` prints.
     fn command(&self) -> String {
-        let output = std::process::Command::new(&self.launcher).arg("status").output().unwrap();
+        let output = output_of(std::process::Command::new(&self.launcher).arg("status")).unwrap();
         String::from_utf8_lossy(&output.stdout).trim().to_string()
     }
 
@@ -373,7 +384,7 @@ async fn a_unit_installed_by_node_refuses_a_binary_release_before_the_links_move
     let before = m.current();
     let manager = create_deploy_manager(m.deps());
     let error = manager.deploy_ref("rust").await.unwrap_err();
-    assert!(error.message.contains("teamclaude deploy install"), "{}", error.message);
+    assert!(error.message.contains("teamrouter deploy install"), "{}", error.message);
     assert_eq!(m.current(), before);
     assert!(!m.systemctl.borrow().iter().any(|c| c.contains("restart")));
 }
@@ -411,7 +422,7 @@ async fn the_binary_comes_from_the_given_file_the_tree_or_the_build_command() {
     m.env.retain(|(k, _)| k != "TEAMCLAUDE_DEPLOY_BINARY");
     let selected = m.current();
     let error = second_release(m.deps()).await.unwrap_err();
-    assert!(error.message.contains("TEAMCLAUDE_DEPLOY_BINARY"), "{}", error.message);
+    assert!(error.message.contains("TEAMROUTER_DEPLOY_BINARY"), "{}", error.message);
     assert_eq!(m.current(), selected);
 
     // The build command leaves it in the release.
@@ -454,7 +465,7 @@ async fn a_node_release_ignores_the_configured_binary_and_needs_a_node_that_runs
     let mut deps = other.deps();
     let discover = deps.discover_bootstrap.clone().unwrap();
     deps.discover_bootstrap = Some(Rc::new(move || {
-        let reason = Some("teamclaude deploy requires Node.js 20 or newer; found 18.0.0".to_string());
+        let reason = Some("teamrouter deploy requires Node.js 20 or newer; found 18.0.0".to_string());
         Ok(Bootstrap { node_error: reason, ..discover()? })
     }));
     let error = create_deploy_manager(deps).install(&other.remote, "master").await.unwrap_err();

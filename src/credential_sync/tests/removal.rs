@@ -32,7 +32,7 @@ async fn removing_a_long_lived_account_removes_the_identity_it_carries() {
     assert_eq!(i.sync.sync("interval").await.unwrap().added, 0);
     assert!(i.names().is_empty());
 
-    // `teamclaude remove`, which has no accounts of its own.
+    // `teamrouter remove`, which has no accounts of its own.
     let store = Store::new();
     let key = stored_login(&store);
     let (cli, ..) = cli_on(&store, "cli");

@@ -218,7 +218,7 @@ pub(super) async fn handle_request(ctx: Rc<ProxyContext>, mut req: Request, res:
     // Whatever no route claimed, a typo or the wrong verb, must not go upstream under a fleet credential.
     let path = classification_path(&req.url);
     if is_control_path(&path) {
-        let error = "unknown teamclaude control route (check the path and the method)";
+        let error = "unknown teamrouter control route (check the path and the method)";
         return res.send_json(404, &json!({"error": error}));
     }
     // The same for local AI, on or off.
@@ -385,7 +385,7 @@ impl Control {
                 self.res.send_json(200, &json!({"ok": true, "added": added, "removed": removed}));
             }
             Err(err) => {
-                console_error!("[TeamClaude] Reload failed: {}", err.message);
+                console_error!("[TeamRouter] Reload failed: {}", err.message);
                 deny(&self.res, 500, "reload failed; see the proxy log");
             }
         }
@@ -402,11 +402,11 @@ impl Control {
         }
         if wanted && !was {
             console_log!(
-                "[TeamClaude] Draining: new requests get 503 until /teamclaude/undrain ({} in flight)",
+                "[TeamRouter] Draining: new requests get 503 until /teamrouter/undrain ({} in flight)",
                 drain.status().in_flight
             );
         } else if !wanted && was {
-            console_log!("[TeamClaude] Drain lifted: accepting new requests");
+            console_log!("[TeamRouter] Drain lifted: accepting new requests");
         }
         self.res.send_json(200, &Value::Object(merged(Some(json!({"ok": true})), drain.status().to_json())));
     }
@@ -416,7 +416,7 @@ impl Control {
     async fn applied(&self, what: &str) -> bool {
         let Some(reload) = self.ctx.hooks.reload.get() else { return true };
         let Err(err) = reload().await else { return true };
-        console_error!("[TeamClaude] Reload after {what} failed: {}", err.message);
+        console_error!("[TeamRouter] Reload after {what} failed: {}", err.message);
         deny(&self.res, 500, "saved to the config file, but the reload failed; see the proxy log");
         false
     }
@@ -426,7 +426,7 @@ impl Control {
         if err.name == CONFIG_OP_ERROR {
             return deny(&self.res, 400, &*err.message);
         }
-        console_error!("[TeamClaude] Account {what} failed: {}", err.message);
+        console_error!("[TeamRouter] Account {what} failed: {}", err.message);
         let what = if what == "control" { "change" } else { what };
         deny(&self.res, 500, format!("account {what} failed; see the proxy log"));
     }
@@ -464,7 +464,7 @@ impl Control {
             Edit::Cordon if js::truthy(&result["cordoned"]) => format!("Cordoned account \"{name}\""),
             Edit::Cordon => format!("Uncordoned account \"{name}\""),
         };
-        console_log!("[TeamClaude] {done} (control endpoint)");
+        console_log!("[TeamRouter] {done} (control endpoint)");
         let mut answer = merged(Some(json!({"ok": true})), result.clone());
         if edit == Edit::Cordon {
             answer.extend(self.cordon_answer(&result, &body["org"]));
@@ -515,7 +515,7 @@ impl Control {
             return;
         }
         let name = js::string_of(&result["name"]);
-        console_log!("[TeamClaude] Removed account \"{}\" (control endpoint)", safe_line(&name, 64));
+        console_log!("[TeamRouter] Removed account \"{}\" (control endpoint)", safe_line(&name, 64));
         self.res.send_json(200, &json!({"ok": true, "name": name, "removed": true}));
     }
 
@@ -527,7 +527,7 @@ impl Control {
         match probe().await {
             Ok(()) => self.res.send_json(200, &json!({"ok": true})),
             Err(err) => {
-                console_error!("[TeamClaude] Quota probe failed: {}", err.message);
+                console_error!("[TeamRouter] Quota probe failed: {}", err.message);
                 deny(&self.res, 500, "quota probe failed; see the proxy log");
             }
         }
@@ -589,7 +589,7 @@ impl Control {
         // Nobody reads a warning here, so the hold of a recent claim refuses unless `force` says otherwise: a POST
         // retried because its answer was lost would spend a second reset.
         let result = actions.redeem(&account, grant, body["force"] != true).await;
-        console_log!("[TeamClaude] {}", result.message);
+        console_log!("[TeamRouter] {}", result.message);
         if result.redeemed {
             let mut outcome = result.to_json();
             let message = outcome.as_object_mut().and_then(|o| o.shift_remove("message"));
@@ -630,7 +630,7 @@ impl Control {
             _ => String::new(),
         };
         // Otherwise a manual switch would be the one change of account that nobody sees.
-        console_log!("[TeamClaude] Switched to account \"{name}\" (manual){doubt}");
+        console_log!("[TeamRouter] Switched to account \"{name}\" (manual){doubt}");
         let answer = merged(Some(json!({"ok": true, "account": name})), eligibility.to_json());
         self.res.send_json(200, &Value::Object(answer));
     }
@@ -673,7 +673,7 @@ impl Control {
         let Some(target) = target else {
             let cleared = manager.session_pins.borrow_mut().set(session, None, now);
             if cleared {
-                console_log!("[TeamClaude] Session {shown} unpinned (manual)");
+                console_log!("[TeamRouter] Session {shown} unpinned (manual)");
             }
             return self.res.send_json(
                 200,
@@ -690,7 +690,7 @@ impl Control {
                 &self.res,
                 409,
                 format!(
-                    "account \"{name}\" is cordoned: it takes no new conversations (teamclaude uncordon puts it back)"
+                    "account \"{name}\" is cordoned: it takes no new conversations (teamrouter uncordon puts it back)"
                 ),
             );
         }
@@ -703,7 +703,7 @@ impl Control {
             }
             _ => String::new(),
         };
-        console_log!("[TeamClaude] Session {shown} pinned to account \"{name}\" (manual){doubt}");
+        console_log!("[TeamRouter] Session {shown} pinned to account \"{name}\" (manual){doubt}");
         let answer = json!({"ok": true, "sessionId": session, "account": name, "seen": seen});
         self.res.send_json(200, &Value::Object(merged(Some(answer), eligibility.to_json())));
     }
@@ -728,7 +728,7 @@ impl Control {
         let saved = match updated.await {
             Ok(config) => config["switchThreshold"].clone(),
             Err(err) => {
-                console_error!("[TeamClaude] Threshold change failed: {}", err.message);
+                console_error!("[TeamRouter] Threshold change failed: {}", err.message);
                 return if err.name == CONFIG_OP_ERROR {
                     deny(&self.res, 400, &*err.message)
                 } else {
@@ -745,7 +745,7 @@ impl Control {
             format!(" — dropped the per-bucket thresholds ({})", dropped.join(", "))
         };
         let shown = js::round(js::number_of(&saved) * 1000.0) / 10.0;
-        console_log!("[TeamClaude] Switch threshold set to {}% (dashboard){gone}", js::to_string(shown));
+        console_log!("[TeamRouter] Switch threshold set to {}% (dashboard){gone}", js::to_string(shown));
         self.res.send_json(200, &json!({"ok": true, "switchThreshold": saved, "dropped": dropped}));
     }
 

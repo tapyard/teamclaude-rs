@@ -146,11 +146,14 @@ succeeds "nix flake check evaluates the outputs of all systems" check-all \
 
 echo "== package"
 succeeds_locked "nix build .#default, sandboxed" build 'nix build .#default --no-update-lock-file -L'
-expect "the program's version" "$version" "$(in_box './result/bin/teamclaude version | head -1')"
-contains "self-update is off by default" 'TEAMCLAUDE_DISABLE_AUTOUPDATE' "$(in_box 'cat result/bin/teamclaude')"
-expect "what goes to share/" "LICENSE README.md config.example.json" "$(in_box 'echo $(LC_ALL=C ls result/share/teamclaude)')"
-contains "nix run .#teamclaude -- help" 'Usage: teamclaude' \
+expect "the program's version" "$version" "$(in_box './result/bin/teamrouter version | head -1')"
+contains "self-update is off by default" 'TEAMROUTER_DISABLE_AUTOUPDATE' "$(in_box 'cat result/bin/teamrouter')"
+expect "the name up to 0.1.0 runs the same program" "$version" "$(in_box './result/bin/teamclaude version | head -1')"
+contains "and so does its flake output" 'Usage: teamrouter' \
   "$(in_box 'nix run --no-update-lock-file .#teamclaude -- help 2>/dev/null')"
+expect "what goes to share/" "LICENSE README.md config.example.json" "$(in_box 'echo $(LC_ALL=C ls result/share/teamrouter)')"
+contains "nix run .#teamrouter -- help" 'Usage: teamrouter' \
+  "$(in_box 'nix run --no-update-lock-file .#teamrouter -- help 2>/dev/null')"
 expect "nix run (default app)" "$version" "$(in_box 'nix run --no-update-lock-file . -- version 2>/dev/null | head -1')"
 
 # ---- flake check ----------------------------------------------------------------------------------------------------
@@ -201,17 +204,17 @@ echo "== units"
 systemd=$(built systemd)
 nixos_unit=$(built nixosUnit)
 home_unit=$(built homeUnit)
-in_box "cat $home_unit/teamclaude.service" | sed 's/^/        /'
+in_box "cat $home_unit/teamrouter.service" | sed 's/^/        /'
 # verify wants the unit's program to exist and every setting to be known; SYSTEMD_UNIT_PATH gives it the targets.
 succeeds "systemd-analyze accepts the NixOS unit" verify-nixos \
-  "SYSTEMD_UNIT_PATH=$nixos_unit:$systemd/example/systemd/system $systemd/bin/systemd-analyze verify --man=no $nixos_unit/teamclaude.service"
+  "SYSTEMD_UNIT_PATH=$nixos_unit:$systemd/example/systemd/system $systemd/bin/systemd-analyze verify --man=no $nixos_unit/teamrouter.service"
 succeeds "systemd-analyze accepts the Home Manager unit" verify-home \
-  "mkdir -p /work/verify && HOME=/work/verify XDG_RUNTIME_DIR=/work/verify SYSTEMD_UNIT_PATH=$home_unit:$systemd/example/systemd/user $systemd/bin/systemd-analyze verify --user --man=no $home_unit/teamclaude.service"
+  "mkdir -p /work/verify && HOME=/work/verify XDG_RUNTIME_DIR=/work/verify SYSTEMD_UNIT_PATH=$home_unit:$systemd/example/systemd/user $systemd/bin/systemd-analyze verify --user --man=no $home_unit/teamrouter.service"
 cat "$logs/verify-nixos.log" "$logs/verify-home.log" | sed 's/^/        /'
 spaced_unit=$(built spacedUnit)
-contains "values with spaces are quoted" 'Environment="SPACED=a b"' "$(in_box "cat $spaced_unit/teamclaude.service")"
+contains "values with spaces are quoted" 'Environment="SPACED=a b"' "$(in_box "cat $spaced_unit/teamrouter.service")"
 succeeds "and systemd reads them whole" verify-spaced \
-  "mkdir -p /work/verify && said=\$(HOME=/work/verify XDG_RUNTIME_DIR=/work/verify SYSTEMD_UNIT_PATH=$spaced_unit:$systemd/example/systemd/user $systemd/bin/systemd-analyze verify --user --man=no $spaced_unit/teamclaude.service 2>&1) && case \$said in *'Invalid environment'*) echo \"\$said\"; exit 1 ;; esac"
+  "mkdir -p /work/verify && said=\$(HOME=/work/verify XDG_RUNTIME_DIR=/work/verify SYSTEMD_UNIT_PATH=$spaced_unit:$systemd/example/systemd/user $systemd/bin/systemd-analyze verify --user --man=no $spaced_unit/teamrouter.service 2>&1) && case \$said in *'Invalid environment'*) echo \"\$said\"; exit 1 ;; esac"
 
 pm exec -i "$name" sh -c 'cat >/work/seed.json' <<'EOF'
 {"proxy":{"port":3456,"apiKey":"tc-check"},"upstream":"http://127.0.0.1:9",
@@ -225,24 +228,24 @@ rm -rf /work/hm && mkdir -p /work/hm && chmod 755 /work/hm
 # The server's banner is waited for before \`status\` is asked: run earlier, it would write the config itself.
 listening() {
   i=0
-  until grep -q 'TeamClaude Proxy' /work/hm/server.log 2>/dev/null; do
+  until grep -q 'TeamRouter Proxy' /work/hm/server.log 2>/dev/null; do
     i=\$((i + 1)); [ \$i -lt 100 ] || break; sleep 0.1
   done
-  /work/src/result/bin/teamclaude status --json >/work/hm/status.json
+  /work/src/result/bin/teamrouter status --json >/work/hm/status.json
 }
 $home_service >/work/hm/server.log 2>&1 &
 server=\$!
-export TEAMCLAUDE_CONFIG=/work/hm/.config/teamclaude.json
+export TEAMROUTER_CONFIG=/work/hm/.config/teamclaude.json
 listening
 grep -q seeded-account /work/hm/status.json && echo "serves the seeded account"
-echo "config \$(stat -c %a \$TEAMCLAUDE_CONFIG)"
+echo "config \$(stat -c %a \$TEAMROUTER_CONFIG)"
 echo "state directory \$(stat -c %a /work/hm/.local/state/teamclaude)"
 kill -TERM \$server
 code=0; wait \$server || code=\$?
 echo "exit \$code"
 # A second start keeps the config which is there.
-changed=\$(cat \$TEAMCLAUDE_CONFIG)
-printf '%s\\n' "\${changed/seeded-account/renamed-account}" >\$TEAMCLAUDE_CONFIG
+changed=\$(cat \$TEAMROUTER_CONFIG)
+printf '%s\\n' "\${changed/seeded-account/renamed-account}" >\$TEAMROUTER_CONFIG
 $home_service >/work/hm/server.log 2>&1 &
 server=\$!
 listening
@@ -261,10 +264,10 @@ cat >"$logs/prestart.sh" <<EOF
 rm -rf /work/existing /work/logs && mkdir -p /work/existing && chmod 755 /work/existing
 $pre_start && echo seeded
 echo "directory \$(stat -c %a /work/existing)"
-echo "config \$(stat -c '%a %U:%G' /work/existing/teamclaude.json)"
+echo "config \$(stat -c '%a %U:%G' /work/existing/teamrouter.json)"
 echo "log directory \$(stat -c %a /work/logs)"
-echo changed >/work/existing/teamclaude.json
-$pre_start && cat /work/existing/teamclaude.json
+echo changed >/work/existing/teamrouter.json
+$pre_start && cat /work/existing/teamrouter.json
 EOF
 pm exec -i "$name" sh <"$logs/prestart.sh" >"$logs/prestart.log" 2>&1 || true
 expect "the NixOS preStart leaves an existing directory and config alone" \

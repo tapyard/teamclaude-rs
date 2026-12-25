@@ -5,6 +5,7 @@
 
 use serde_json::{Value, json};
 
+use crate::brand::command_name;
 use crate::js;
 use crate::safe_text::{safe_line, sanitize_text, shell_word};
 use crate::status_renderer::format_percent_value;
@@ -73,7 +74,7 @@ fn per_account(quota: &Value) -> String {
 /// One status line: the session's account, each account's weekly usage, and the recommended move.
 pub fn render_status_line(advice: &Value, quota: &Value) -> String {
     if !js::truthy(advice) && !js::truthy(quota) {
-        return "teamclaude offline".into();
+        return "teamrouter offline".into();
     }
     let usage = per_account(quota);
     if !js::truthy(&advice["account"]) {
@@ -98,11 +99,12 @@ pub fn render_status_line(advice: &Value, quota: &Value) -> String {
     parts.join(" | ")
 }
 
-/// The command that makes the recommended move, ready to run as printed, or `None` when none is recommended.
+/// The command that makes the recommended move, ready to run as printed, or `None` when none is recommended. A model runs it, so it
+/// has the name this program was called by: a copy that was updated in its place is still `teamclaude`, and may be alone.
 pub fn move_command(advice: &Value, session_id: Option<&str>) -> Option<String> {
     let to = destination(advice)?;
     let session = session_id.filter(|s| !s.is_empty()).map_or_else(String::new, |s| format!("{} ", shell_word(s)));
-    Some(format!("teamclaude switch --session {session}--to {}", shell_arg(to)))
+    Some(format!("{} switch --session {session}--to {}", command_name(), shell_arg(to)))
 }
 
 fn move_text(advice: &Value, to: &Value) -> String {
@@ -113,7 +115,7 @@ fn move_text(advice: &Value, to: &Value) -> String {
         format!(" (it re-reads about {} tokens of context there)", js::string_of(reread))
     };
     format!(
-        "teamclaude suggests moving this session from \"{}\" to \"{}\"{cost}.",
+        "teamrouter suggests moving this session from \"{}\" to \"{}\"{cost}.",
         name(get(advice, "account")),
         name(Some(to))
     )
@@ -148,13 +150,14 @@ pub fn stop_hook_output(advice: &Value, state: Option<&NoticeState>) -> (Option<
         if !announced(&pinned_announced) {
             pinned_announced = account.and_then(Value::as_str).map(str::to_string);
             let pinned = format!(
-                "teamclaude: the pinned account \"{}\" cannot serve this session.",
+                "teamrouter: the pinned account \"{}\" cannot serve this session.",
                 name(get(advice, "account"))
             );
             let message = match move_command(advice, None) {
                 Some(command) => format!("{pinned} Move it with: {command}"),
                 None => format!(
-                    "{pinned} No other account is known to take it now; drop the pin with: teamclaude switch --session --clear"
+                    "{pinned} No other account is known to take it now; drop the pin with: {} switch --session --clear",
+                    command_name()
                 ),
             };
             output = Some(json!({"systemMessage": message}));
@@ -166,13 +169,14 @@ pub fn stop_hook_output(advice: &Value, state: Option<&NoticeState>) -> (Option<
             let moving = move_text(advice, to);
             output = Some(if js::truthy(&advice["advice"]["ask"]) {
                 let reason = format!(
-                    "{moving} Ask the user whether to move it, and do not move it without an answer. To move: {command}. To keep it on \"{}\": teamclaude switch --session --stay.",
-                    name(get(advice, "account"))
+                    "{moving} Ask the user whether to move it, and do not move it without an answer. To move: {command}. To keep it on \"{}\": {} switch --session --stay.",
+                    name(get(advice, "account")),
+                    command_name()
                 );
                 json!({"decision": "block", "reason": reason})
             } else {
-                let message =
-                    format!("{moving} Move with: {command}, or keep it with: teamclaude switch --session --stay");
+                let name = command_name();
+                let message = format!("{moving} Move with: {command}, or keep it with: {name} switch --session --stay");
                 json!({"systemMessage": message})
             });
         }

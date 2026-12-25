@@ -71,14 +71,14 @@ fn deploy_help_is_the_exact_public_command_surface() {
     show_deploy_help(&mut output);
     assert_eq!(
         String::from_utf8(output).unwrap(),
-        "teamclaude deploy install <git-url> [--ref master] [--switch-remote]
-teamclaude deploy ref <branch|tag|commit>
-teamclaude deploy rollback
-teamclaude deploy restart
-teamclaude deploy logs [--lines 100] [--no-follow]
-teamclaude deploy status [--json]
-teamclaude deploy uninstall [--yes] [--restore-npm|--no-restore-npm]
-teamclaude deploy help
+        "teamrouter deploy install <git-url> [--ref master] [--switch-remote]
+teamrouter deploy ref <branch|tag|commit>
+teamrouter deploy rollback
+teamrouter deploy restart
+teamrouter deploy logs [--lines 100] [--no-follow]
+teamrouter deploy status [--json]
+teamrouter deploy uninstall [--yes] [--restore-npm|--no-restore-npm]
+teamrouter deploy help
 "
     );
 }

@@ -119,7 +119,7 @@ enum Form {
 const GONE: [(Form, &str); 3] = [
     (Form::Path, "Unknown account pin \"beta\""),
     (Form::Tunnel, "Unknown account pin \"beta\" (from TC_ACCT)"),
-    (Form::Session, "Unknown account pin \"beta\" (session pin; clear it with: teamclaude switch --session --clear)"),
+    (Form::Session, "Unknown account pin \"beta\" (session pin; clear it with: teamrouter switch --session --clear)"),
 ];
 
 struct Fleet {
@@ -496,7 +496,7 @@ async fn a_key_refused_for_billing_hands_the_request_to_the_next_of_its_list() {
     assert_eq!(
         moves,
         [
-            "[TeamClaude] Pinned account \"a\" refused for billing; this request moves to \"b\", the next account its pin names"
+            "[TeamRouter] Pinned account \"a\" refused for billing; this request moves to \"b\", the next account its pin names"
         ]
     );
 }
@@ -540,7 +540,7 @@ async fn a_list_never_moves_to_or_from_a_subscription_for_billing() {
             "a,plan,b" => assert_eq!(asked(&proxy).await, Ok("key-b".into())),
             _ => {
                 let response = proxy.ask("claude-opus-5").await;
-                let message = "Upstream billing refused every eligible account. Check billing or purchase credits; TeamClaude retries after the billing cooldown.";
+                let message = "Upstream billing refused every eligible account. Check billing or purchase credits; TeamRouter retries after the billing cooldown.";
                 assert_eq!((response.status, response.json()), (402, error("billing_error", message)));
             }
         }

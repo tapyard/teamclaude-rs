@@ -59,7 +59,7 @@ fn without_the_sessions_account_the_line_shows_the_fleet() {
     assert_eq!(render_status_line(&Value::Null, &quota()), unknown);
     assert_eq!(render_status_line(&adv("unknown-session", json!({"account": null})), &quota()), unknown);
     assert_eq!(render_status_line(&adv("in-band", json!({})), &Value::Null), "on A");
-    assert_eq!(render_status_line(&Value::Null, &Value::Null), "teamclaude offline");
+    assert_eq!(render_status_line(&Value::Null, &Value::Null), "teamrouter offline");
 }
 
 // js: claude-code-surface.test.js:54
@@ -103,18 +103,18 @@ fn the_state_has_two_fields_and_the_notice_names_the_move() {
     let (first, state) = stop_hook_output(&adv("out-of-band", json!({"to": "B"})), None);
     assert_eq!(state, NoticeState { out_of_band: true, pinned_announced: None });
     assert_eq!(first.as_ref().unwrap().as_object().unwrap().keys().collect::<Vec<_>>(), ["systemMessage"]);
-    matches(&message(first), r#"from "A" to "B".*4200 tokens.*teamclaude switch --session --to B,"#);
+    matches(&message(first), r#"from "A" to "B".*4200 tokens.*teamrouter switch --session --to B,"#);
     let (pinned, _) = stop_hook_output(&adv("pinned-unavailable", json!({"via": "manual"})), None);
-    matches(&message(pinned), r#"^teamclaude: the pinned account "A" cannot serve this session\..*--clear"#);
+    matches(&message(pinned), r#"^teamrouter: the pinned account "A" cannot serve this session\..*--clear"#);
     let (quoted, _) = stop_hook_output(&adv("out-of-band", json!({"to": "bob (Acme)"})), None);
-    matches(&message(quoted), r"teamclaude switch --session --to 'bob \(Acme\)',");
+    matches(&message(quoted), r"teamrouter switch --session --to 'bob \(Acme\)',");
 }
 
 const EVIL: &str = "ev$(touch pwned)`touch pwned2`$HOME it's \"d\"\nnext";
 
-/// A printed `teamclaude …` command as a POSIX shell parses it: its argv, with `teamclaude` stubbed.
+/// A printed `teamrouter …` command as a POSIX shell parses it: its argv, with `teamrouter` stubbed.
 fn shell_argv(command: &str, cwd: &std::path::Path) -> Vec<String> {
-    let script = format!("teamclaude() {{ printf '%s\\0' \"$@\"; }}; {command}");
+    let script = format!("teamrouter() {{ printf '%s\\0' \"$@\"; }}; {command}");
     let out = std::process::Command::new("sh").arg("-c").arg(script).current_dir(cwd).output().unwrap();
     assert!(out.status.success());
     let text = String::from_utf8(out.stdout).unwrap();
@@ -126,7 +126,7 @@ fn shell_argv(command: &str, cwd: &std::path::Path) -> Vec<String> {
 fn an_account_name_is_one_line_and_one_shell_word() {
     let clean = sanitize_text(EVIL);
     let dir = TempDir::new();
-    let command = Regex::new(r"(teamclaude switch --session --to .+?)(?:, or keep|\. To keep)").unwrap();
+    let command = Regex::new(r"(teamrouter switch --session --to .+?)(?:, or keep|\. To keep)").unwrap();
     for ask in [false, true] {
         let advice = adv("out-of-band", json!({"account": EVIL, "to": EVIL, "ask": ask}));
         let out = stop_hook_output(&advice, None).0.unwrap();
@@ -173,7 +173,7 @@ fn the_hook_blocks_only_for_an_out_of_band_move_with_ask() {
     assert_eq!(asked["decision"], "block");
     matches(
         asked["reason"].as_str().unwrap(),
-        r"Ask the user whether to move it.*teamclaude switch --session --to B\..*teamclaude switch --session --stay",
+        r"Ask the user whether to move it.*teamrouter switch --session --to B\..*teamrouter switch --session --stay",
     );
     assert!(asked.get("systemMessage").is_none());
     let dead = adv("pinned-unavailable", json!({"via": "manual", "to": "B", "ask": true}));

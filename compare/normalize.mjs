@@ -23,6 +23,7 @@ export const RULES = [
   ['header', 'Date, and Content-Length (checked against the body instead) are dropped; header names are lower-cased and sorted'],
   ['keep-alive', '"Connection: keep-alive" is dropped in both directions: it is the default of HTTP/1.1'],
   ['tmp', 'random parts of temporary file names → <tmp>'],
+  ['name', 'the sample only: its name in sentences → the new name of the program (TeamClaude → TeamRouter, `teamclaude login` → `teamrouter login`); see `renamed`'],
 ];
 
 import { createHash } from 'node:crypto';
@@ -48,6 +49,43 @@ const NICE = ['30s', '60s', '2m', '5m', '10m', '15m', '20m', '30m', '1h', '3h', 
 const CLOCK_FLOATS = /^(pressure|ratePerDay|placementPressure|ratePerHour|ratePerMs|burnRate|burnRatePerHour|reserve|projected|demand|capacityPerHour|load|score|elapsedFraction|coverage|spanMs|hours|remainingHours|rate|expected)$/;
 const DURATIONS = /^(durationMs|uptimeSeconds|elapsedMs|waitedMs|ms)$/;
 const SECONDS_UNTIL = /^(retry_after_seconds|retry-after)$/i;
+
+const COMMANDS = 'server|version|help|alias|service|deploy|update|run|env|import|login|status|attach|local|accounts|api|client|switch|statusline|stop-hook|remove|priority|rename|disable|enable|cordon|uncordon|ends|release|route|routes|routing|probe|warmup|threshold|distribute|expiry|callback';
+/** Error codes which begin like a variable: part of the interface, the same in both. */
+const CODES = 'ROUTING_FAILED|HEADERS_TIMEOUT|BODY_TIMEOUT|UPSTREAM_OVERLOADED|CLIENT_GONE';
+
+/**
+ * The port is TeamRouter since 0.2.0, the sample still TeamClaude. One sentence of the sample as the port has to say it.
+ *
+ * Only the name as a word is replaced. What the name is a part of stays, so that a difference there is reported: routes
+ * (`/teamclaude/…`), headers (`x-teamclaude-…`), files (`teamclaude.json`), units, packages, error codes, and a value that is nothing
+ * but the name (`serverInfo.name`, a realm).
+ */
+export function renamedText(s) {
+  return s
+    .replace(/(?<=\x1b\[\d*m)TeamClaude|(?<![\w/@.-])TeamClaude(?![\w/-]| 1\.\d)/g, 'TeamRouter')
+    .replace(new RegExp(`(?<![\\w/@.:=-])teamclaude (?=(?:${COMMANDS})(?![\\w=]))`, 'g'), 'teamrouter ')
+    .replace(new RegExp(`\\bTEAMCLAUDE_(?!(?:${CODES})\\b)(?=[A-Z*])`, 'g'), 'TEAMROUTER_')
+    // The rest of a sentence: "blocked by teamclaude (", "something other than teamclaude is", "teamclaude 1/3 work".
+    .replace(/(?<=^|[\s;\]])teamclaude(?=[:,]? [\w("[]|,$)/g, (word, at, all) => (/(?:systemctl .*|--transport http |realm=)$/.test(all.slice(0, at)) ? word : 'teamrouter'));
+}
+
+/**
+ * The record of the sample in the port's words: what it prints, logs and answers, never a key of a JSON document, a header, what a
+ * provider or another program was sent, or the name of a file.
+ *
+ * `by(kind, name)` says whether the sample made a step or a log: in the scenarios where the two take turns it does so in both
+ * records. `fresh`: the scenario starts without a config (its option of that name), and the port gives the one it makes the new name:
+ * `teamclaude.json` and the state beside it then read `teamrouter…` in the sample's record, everything in them being compared.
+ */
+export function renamed(doc, by, fresh = false) {
+  const sentences = (v) => (typeof v === 'string' ? renamedText(v) : Array.isArray(v) ? v.map(sentences) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'headers' ? x : sentences(x)])) : v);
+  const steps = Object.fromEntries(Object.entries(doc.steps).map(([name, step]) => [name, by('step', name) ? sentences(step) : step]));
+  // A file may have lines of both.
+  const files = Object.fromEntries(Object.entries(doc.files).map(([name, file]) => [name, /\.(log|json)$/.test(name) ? sentences(file) : file]));
+  const out = { ...doc, steps, log: doc.log.map((lines, i) => (by('log', i) ? sentences(lines) : lines)), files };
+  return fresh && by('side') ? JSON.parse(JSON.stringify(out).replace(/\.config\/teamclaude(?=(?:\.state)?\.json)/g, '.config/teamrouter')) : out;
+}
 
 export class Normalizer {
   /**

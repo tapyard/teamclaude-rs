@@ -111,9 +111,9 @@ async fn a_switch_to_a_disabled_account_is_recorded_and_said_to_have_no_effect()
     assert_eq!(
         printed.lines()[..2],
         [
-            "[TeamClaude] Switched to account \"live@example.com\" (manual)".to_string(),
+            "[TeamRouter] Switched to account \"live@example.com\" (manual)".to_string(),
             format!(
-                "[TeamClaude] Switched to account \"off@example.com\" (manual) — {}, so rotation will not use it",
+                "[TeamRouter] Switched to account \"off@example.com\" (manual) — {}, so rotation will not use it",
                 body["reason"].as_str().unwrap()
             ),
         ]
@@ -317,7 +317,7 @@ async fn an_unclaimed_route_is_answered_here_under_either_prefix() {
     ] {
         let response = rig.get(path, &[]).await;
         assert_eq!(response.status, 404, "{path}");
-        assert!(error(&response).contains("unknown teamclaude control route"), "{path}");
+        assert!(error(&response).contains("unknown teamrouter control route"), "{path}");
     }
     let (renamed, legacy) = (rig.get("/teamrouter/status", &[]).await, rig.get("/teamclaude/status", &[]).await);
     assert_eq!((renamed.status, legacy.status), (200, 200));
@@ -568,7 +568,7 @@ async fn a_cordon_answers_what_is_left_and_who_still_takes_work() {
     let done = cordon(&two, json!({"account": "a0", "cordoned": false})).await;
     assert_eq!(done.json(), json!({"ok": true, "name": "a0", "cordoned": false, "inService": 0}));
     assert!(config.borrow()["accounts"][0].get("cordoned").is_none());
-    assert!(printed.text().contains("[TeamClaude] Uncordoned account \"a0\" (control endpoint)"));
+    assert!(printed.text().contains("[TeamRouter] Uncordoned account \"a0\" (control endpoint)"));
     let odd = cordon(&two, json!({"account": "a0", "cordoned": "yes"})).await;
     assert_denied(&odd, 400, "cordoned must be true or false");
     assert_eq!(cordon(&two, json!({"account": "nobody", "cordoned": true})).await.status, 400);
@@ -911,7 +911,7 @@ async fn a_session_pin_starts_the_cooldown_only_while_advice_is_on() {
     let pinned = pin(&on, json!("b")).await;
     let expected = json!({"ok": true, "sessionId": SESSION, "account": "b", "seen": false, "eligible": true});
     assert_eq!((pinned.status, pinned.json()), (200, expected));
-    assert!(printed.text().contains("[TeamClaude] Session 3f2a1b9c pinned to account \"b\" (manual)"));
+    assert!(printed.text().contains("[TeamRouter] Session 3f2a1b9c pinned to account \"b\" (manual)"));
     assert!(on.manager.advice_cooldowns.borrow().contains_key(SESSION));
     assert_eq!(pin(&on, Value::Null).await.json()["cleared"], true);
     assert_eq!(pin(&on, json!("nobody")).await.status, 404);
@@ -1073,7 +1073,7 @@ async fn a_drain_refuses_the_new_finishes_the_old_and_is_lifted() {
     assert_eq!((back.status, &back.json()["draining"]), (200, &json!(false)));
     assert_eq!(rig.send("POST", "/v1/messages", &[KEY], MESSAGE).await.status, 200);
     assert_eq!(upstream.requests().len(), 2);
-    assert!(printed.text().contains("Draining: new requests get 503 until /teamclaude/undrain (1 in flight)"));
+    assert!(printed.text().contains("Draining: new requests get 503 until /teamrouter/undrain (1 in flight)"));
     assert!(printed.text().contains("Drain lifted: accepting new requests"));
 }
 

@@ -1,4 +1,4 @@
 allow-expect-in-tests = true
 allow-unwrap-in-tests = true
 # An account's view across an `.await` is an account as it was before the wait (`account_manager/account.rs`).
-await-holding-invalid-types = [{ path = "teamclaude::account_manager::account::AccountView", reason = "copy out what is needed before the wait" }]
+await-holding-invalid-types = [{ path = "teamrouter::account_manager::account::AccountView", reason = "copy out what is needed before the wait" }]

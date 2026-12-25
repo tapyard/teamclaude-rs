@@ -27,7 +27,7 @@ fn title_of(manager: &AccountManager) -> String {
     format_terminal_title(index, accounts.len(), accounts.get(index).map(|a| a.name()).as_deref())
 }
 
-/// Show the active account and follow it. Only on a terminal, never into a pipe or a journal; `TEAMCLAUDE_NO_TITLE`
+/// Show the active account and follow it. Only on a terminal, never into a pipe or a journal; `TEAMROUTER_NO_TITLE`
 /// turns it off. `write` reaches the terminal, in order with whatever else is written there.
 pub fn start_terminal_title_updater(
     manager: &Rc<AccountManager>,

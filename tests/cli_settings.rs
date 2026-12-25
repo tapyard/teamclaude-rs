@@ -90,7 +90,7 @@ async fn setting_the_distribution_already_set_does_not_rewrite() {
 // js: cli-distribute.test.js:96
 #[tokio::test(flavor = "local")]
 async fn an_unknown_distribution_is_refused() {
-    refused(&dir(json!({})), &["distribute", "maybe"], "Usage: teamclaude distribute").await;
+    refused(&dir(json!({})), &["distribute", "maybe"], "Usage: teamrouter distribute").await;
 }
 
 // js: cli-distribute.test.js:109
@@ -142,7 +142,7 @@ async fn scoring_is_refused_outside_adaptive_mode_and_when_unknown() {
         &["distribute", "adaptive", "--scoring"],
         &["distribute", "adaptive", "--soring", "pressure"],
     ] {
-        refused(&dir, args, "Usage: teamclaude distribute").await;
+        refused(&dir, args, "Usage: teamrouter distribute").await;
     }
     // A refused scoring leaves the mode unwritten as well.
     refused(&dir, &["distribute", "adaptive", "--scoring", "soonest"], "burndown or pressure").await;
@@ -202,7 +202,7 @@ async fn a_bare_number_replaces_a_table_and_names_what_it_dropped() {
 async fn an_out_of_range_percentage_is_refused() {
     let dir = dir(json!({"switchThreshold": 0.98}));
     for bad in ["0", "101", "abc"] {
-        refused(&dir, &["threshold", bad], "Usage: teamclaude threshold").await;
+        refused(&dir, &["threshold", bad], "Usage: teamrouter threshold").await;
     }
 }
 
@@ -218,7 +218,7 @@ async fn an_unknown_bucket_is_refused_with_the_known_ones() {
 #[tokio::test(flavor = "local")]
 async fn mixing_a_number_with_a_bucket_is_refused() {
     let dir = dir(json!({"switchThreshold": 0.98}));
-    refused(&dir, &["threshold", "90", "unified7d=80"], "Usage: teamclaude threshold").await;
+    refused(&dir, &["threshold", "90", "unified7d=80"], "Usage: teamrouter threshold").await;
 }
 
 // ── expiry ───────────────────────────────────────────────────
@@ -281,7 +281,7 @@ async fn bad_expiry_arguments_are_refused() {
         &["expiry", "on", "--preempt", "--no-preempt"],
         &["expiry", "on", "--tolrance", "3"],
     ] {
-        refused(&dir, args, "Usage: teamclaude expiry").await;
+        refused(&dir, args, "Usage: teamrouter expiry").await;
     }
     refused(&dir, &["expiry", "on", "--tolerance", "0.5"], "at least 1").await;
     refused(&dir, &["expiry", "on", "--reclaim-hours", "-2"], "number of hours").await;
@@ -354,7 +354,7 @@ async fn warmup_reset_rejects_an_invalid_timezone() {
 #[tokio::test(flavor = "local")]
 async fn warmup_rolling_saves_a_restart_stable_anchor() {
     let dir = warmup_dir(json!({}));
-    let before = teamclaude::clock::now_ms();
+    let before = teamrouter::clock::now_ms();
     let out = ok(&dir, &["warmup", "rolling", "15:30", "--timezone", "Europe/Moscow"]).await;
     let anchor = out.lines().find_map(|l| l.split_once("Reset anchor:")).unwrap().1.trim_start();
     let (date, rest) = anchor.split_at(10);
@@ -369,7 +369,7 @@ async fn warmup_rolling_saves_a_restart_stable_anchor() {
     let schedule = &config["warmupSchedule"];
     assert_eq!((&schedule["mode"], &schedule["resetTime"]), (&json!("rolling"), &json!("15:30")));
     assert_eq!(schedule["timezone"], "Europe/Moscow");
-    assert!(teamclaude::js::date::parse(schedule["anchorResetAt"].as_str().unwrap()) > before);
+    assert!(teamrouter::js::date::parse(schedule["anchorResetAt"].as_str().unwrap()) > before);
     assert_eq!(config["warmupSeconds"], 0);
 }
 
@@ -389,7 +389,7 @@ async fn warmup_off_clears_both_modes() {
 // js: cli-route.test.js:48
 #[tokio::test(flavor = "local")]
 async fn route_with_an_unknown_subcommand_prints_usage() {
-    refused(&dir(json!({})), &["route", "bogus-subcommand"], "Usage: teamclaude route").await;
+    refused(&dir(json!({})), &["route", "bogus-subcommand"], "Usage: teamrouter route").await;
 }
 
 // js: cli-route.test.js:56
@@ -436,5 +436,5 @@ async fn rename_refuses_a_taken_name() {
 // js: cli-rename.test.js:70
 #[tokio::test(flavor = "local")]
 async fn rename_without_a_new_name_prints_usage() {
-    refused(&rename_dir(), &["rename", "a@example.com"], "Usage: teamclaude rename").await;
+    refused(&rename_dir(), &["rename", "a@example.com"], "Usage: teamrouter rename").await;
 }

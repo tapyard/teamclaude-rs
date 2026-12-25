@@ -483,7 +483,7 @@ fn stop_gives_the_console_back() {
     let printed = before_start();
     let s = one();
     s.start();
-    crate::console_log!("[TeamClaude] while up");
+    crate::console_log!("[TeamRouter] while up");
     s.stop();
     crate::console_warn!("after");
     assert_eq!(printed.lines(), ["after"]);
@@ -511,7 +511,7 @@ fn the_settings_screen_keeps_its_footer_on_a_terminal_shorter_than_the_list() {
             s.ui.borrow_mut().set_idx = i;
             let rows = s.lines(100, height);
             assert_eq!(rows.len(), height);
-            assert!(rows[0].contains("TeamClaude"));
+            assert!(rows[0].contains("TeamRouter"));
             let footer = &rows[height - 1];
             assert!(footer.contains("navigate") && footer.contains("Esc back"), "H={height} {}", field.label);
             assert!(
@@ -764,7 +764,7 @@ fn the_tui_opens_its_activity_log_0600() {
     let s = logging(&path);
     s.open_activity_log();
     assert_eq!(mode_of(&path), 0o600);
-    s.add_log("[TeamClaude] one\x1b[2J\nline");
+    s.add_log("[TeamRouter] one\x1b[2J\nline");
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.ends_with("  oneline\n") || text.ends_with("  one line\n"), "{text:?}");
     assert!(!text.contains('\x1b'));

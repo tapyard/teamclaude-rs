@@ -161,7 +161,7 @@ impl AccountManager {
             format!(" (still barred by its {bucket} quota{until})")
         });
         console_log!(
-            "[TeamClaude] Account \"{}\" rate limit expired, marking active{barred}",
+            "[TeamRouter] Account \"{}\" rate limit expired, marking active{barred}",
             safe_line(&account.name(), 64)
         );
     }

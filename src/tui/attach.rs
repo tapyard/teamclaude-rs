@@ -1,4 +1,4 @@
-//! `teamclaude attach`: the screen over `tui_remote` (`createAttachSession` of `src/tui-remote.js`).
+//! `teamrouter attach`: the screen over `tui_remote` (`createAttachSession` of `src/tui-remote.js`).
 
 use std::cell::RefCell;
 use std::rc::Rc;

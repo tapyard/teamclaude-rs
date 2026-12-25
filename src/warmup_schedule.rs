@@ -198,7 +198,7 @@ fn zone_label(at: f64, zone: &TimeZone) -> String {
     format!("UTC{sign}{:02}:{:02}{odd}", s / 3600, s / 60 % 60)
 }
 
-/// What `teamclaude warmup` says of the schedule it saved, in its local time and, where clocks change, in absolute
+/// What `teamrouter warmup` says of the schedule it saved, in its local time and, where clocks change, in absolute
 /// time too.
 pub fn format_warmup_schedule_confirmation(schedule: &Value, now: f64) -> Result<String> {
     let resolved = resolve_warmup_schedule(schedule, now)?;

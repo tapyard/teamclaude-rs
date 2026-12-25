@@ -1,4 +1,4 @@
-//! `teamclaude deploy` (`src/deploy/cli.js`).
+//! `teamrouter deploy` (`src/deploy/cli.js`).
 
 use std::io::{BufRead, IsTerminal, Write};
 
@@ -7,17 +7,18 @@ use serde_json::{Value, json};
 
 use super::layout::{LayoutOptions, resolve_deploy_layout};
 use super::manager::{Dependencies, DeployManager, create_deploy_manager};
+use crate::brand::command_name;
 use crate::error::{Error, Result};
 use crate::js;
 
-const HELP: &str = "teamclaude deploy install <git-url> [--ref master] [--switch-remote]
-teamclaude deploy ref <branch|tag|commit>
-teamclaude deploy rollback
-teamclaude deploy restart
-teamclaude deploy logs [--lines 100] [--no-follow]
-teamclaude deploy status [--json]
-teamclaude deploy uninstall [--yes] [--restore-npm|--no-restore-npm]
-teamclaude deploy help
+const HELP: &str = "teamrouter deploy install <git-url> [--ref master] [--switch-remote]
+teamrouter deploy ref <branch|tag|commit>
+teamrouter deploy rollback
+teamrouter deploy restart
+teamrouter deploy logs [--lines 100] [--no-follow]
+teamrouter deploy status [--json]
+teamrouter deploy uninstall [--yes] [--restore-npm|--no-restore-npm]
+teamrouter deploy help
 ";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -149,7 +150,12 @@ pub fn parse_deploy_args(argv: &[String]) -> Result<DeployCommand> {
 }
 
 pub fn show_deploy_help(out: &mut dyn Write) {
-    let _ = out.write_all(HELP.as_bytes());
+    let _ = out.write_all(as_called(HELP).as_bytes());
+}
+
+/// `text` with the name this program was called by in its commands: a deployment puts it on the server as `teamclaude`.
+fn as_called(text: &str) -> String {
+    text.replace("teamrouter deploy", &format!("{} deploy", command_name()))
 }
 
 /// Ask until the answer is yes or no; `None` when the input ends first.
@@ -314,10 +320,9 @@ fn resolve_uninstall(
     io: &mut DeployIo,
 ) -> Result<std::result::Result<bool, i32>> {
     if !io.input_is_tty && (!yes || restore_npm.is_none()) {
-        let _ = io.output.write_all(
-            b"Non-interactive uninstall requires one of:\n  teamclaude deploy uninstall --yes --restore-npm\n  \
-              teamclaude deploy uninstall --yes --no-restore-npm\n",
-        );
+        let usage = "Non-interactive uninstall requires one of:\n  teamrouter deploy uninstall --yes --restore-npm\n  \
+                     teamrouter deploy uninstall --yes --no-restore-npm\n";
+        let _ = io.output.write_all(as_called(usage).as_bytes());
         return Ok(Err(64));
     }
     if !yes {
@@ -370,7 +375,7 @@ async fn dispatch(
         DeployCommand::Restart => {
             let result = manager.restart().await?;
             if js::truthy(&result["ok"]) {
-                let _ = io.stdout.write_all(b"TeamClaude restarted and is healthy.\n");
+                let _ = io.stdout.write_all(b"TeamRouter restarted and is healthy.\n");
             }
             Ok(exit_code(&result))
         }
@@ -398,7 +403,7 @@ async fn dispatch(
                 );
             }
             if js::truthy(&result["restoredService"]) {
-                let _ = io.stdout.write_all(b"The prior TeamClaude service was restored.\n");
+                let _ = io.stdout.write_all(b"The prior TeamRouter service was restored.\n");
             }
             let partial = js::truthy(&result["partial"]);
             if js::truthy(&result["warning"]) {
@@ -432,7 +437,8 @@ pub async fn run_deploy_cli(
         return 0;
     }
     let failed = |output: &mut dyn Write, error: &Error| {
-        let _ = writeln!(output, "teamclaude deploy {} failed: {}", parsed.name(), error.message);
+        let text = format!("teamrouter deploy {} failed: {}", parsed.name(), error.message);
+        let _ = writeln!(output, "{}", as_called(&text));
         1
     };
     let mut restore = false;
@@ -453,7 +459,7 @@ pub async fn run_deploy_cli(
     }
 }
 
-/// `teamclaude deploy …` on the real terminal.
+/// `teamrouter deploy …` on the real terminal.
 pub async fn deploy_command(argv: &[String]) -> i32 {
     let stdin = std::io::stdin();
     let input_is_tty = stdin.is_terminal();

@@ -279,7 +279,7 @@ async fn a_blocked_model_is_refused_here() {
         assert_eq!(response.status, if refused { 400 } else { 200 }, "{blocked} {model}");
         assert_eq!(upstream.requests().len(), usize::from(!refused));
         if refused {
-            let message = format!("Model \"{model}\" is blocked by teamclaude (matched {}).", blocked[0]);
+            let message = format!("Model \"{model}\" is blocked by teamrouter (matched {}).", blocked[0]);
             assert_eq!(response.json(), error("invalid_request_error", &message));
         }
     }

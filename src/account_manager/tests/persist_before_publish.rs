@@ -121,8 +121,8 @@ fn said(printed: &Capture, line: &str) -> bool {
 #[tokio::test(flavor = "local")]
 async fn a_committed_save_publishes_the_pair() {
     for (outcome, line) in [
-        (WriteOutcome::Committed, "[TeamClaude] Token persisted for \"a\""),
-        (WriteOutcome::CommittedUnlocked, "[TeamClaude] Token persisted for \"a\" (written without the config lock)"),
+        (WriteOutcome::Committed, "[TeamRouter] Token persisted for \"a\""),
+        (WriteOutcome::CommittedUnlocked, "[TeamRouter] Token persisted for \"a\" (written without the config lock)"),
     ] {
         let printed = console::capture();
         let (m, account) = one(ManagerOptions::default());
@@ -138,7 +138,7 @@ async fn a_committed_save_publishes_the_pair() {
             (pending(&account), heard.borrow().as_slice()),
             (None, [(Some("rt-new".into()), Some(true))].as_slice())
         );
-        assert!(said(&printed, "[TeamClaude] Token refreshed for account \"a\"") && said(&printed, line));
+        assert!(said(&printed, "[TeamRouter] Token refreshed for account \"a\"") && said(&printed, line));
     }
 }
 
@@ -161,8 +161,8 @@ async fn a_failed_first_attempt_publishes_with_the_save_pending() {
     asked.settle_last(WriteOutcome::Committed);
     eventually("the marker to clear", || pending(&account).is_none()).await;
     assert_eq!(heard.borrow()[0].1, Some(false));
-    assert!(said(&printed, "[TeamClaude] Token refreshed for account \"a\" (persistence pending)"));
-    assert!(said(&printed, "[TeamClaude] Token persisted for \"a\""));
+    assert!(said(&printed, "[TeamRouter] Token refreshed for account \"a\" (persistence pending)"));
+    assert!(said(&printed, "[TeamRouter] Token persisted for \"a\""));
 }
 
 // js: token-persist-before-publish.test.js:139
@@ -191,7 +191,7 @@ async fn a_superseded_save_publishes_nothing() {
     assert_eq!(*superseded.borrow(), [account]);
     assert!(said(
         &printed,
-        "[TeamClaude] Discarding refresh result for \"a\" — the config holds a different credential"
+        "[TeamRouter] Discarding refresh result for \"a\" — the config holds a different credential"
     ));
 }
 
@@ -208,7 +208,7 @@ async fn tokens_replaced_during_the_save_stay() {
     done.await;
     assert_eq!(holds(&account).as_deref(), Some("rt-signin"));
     assert_eq!(*heard.borrow(), [(Some("rt-signin".into()), None)]);
-    assert!(said(&printed, "[TeamClaude] Discarding refresh result for \"a\" — replaced while it was being saved"));
+    assert!(said(&printed, "[TeamRouter] Discarding refresh result for \"a\" — replaced while it was being saved"));
 }
 
 // js: token-persist-before-publish.test.js:191

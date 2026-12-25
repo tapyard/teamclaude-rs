@@ -6,7 +6,7 @@
 }:
 
 let
-  cfg = config.services.teamclaude;
+  cfg = config.services.teamrouter;
 
   inherit (lib)
     literalExpression
@@ -17,11 +17,36 @@ let
     types
     ;
 
+  # The options before 0.2.0 were services.teamclaude.*: they go on working, with a warning that names the new ones.
+  optionNames = [
+    "enable"
+    "package"
+    "installPackage"
+    "configFile"
+    "configSource"
+    "stateDirectory"
+    "host"
+    "logDirectory"
+    "extraArgs"
+    "environment"
+    "serviceConfig"
+  ];
+
+  # What an installation has on disk keeps its name when the option is renamed: `teamclaude` where the system began before
+  # the rename (home.stateVersion, the way NixOS keeps defaults of old installations), `teamrouter` on newer ones.
+  legacyNames = lib.versionOlder config.home.stateVersion "27.05";
+  name = if legacyNames then "teamclaude" else "teamrouter";
+
+  # A variable of ours that cfg.environment sets under its old name is not set here too: the new name would win.
+  unlessGiven = lib.filterAttrs (
+    variable: _: !(cfg.environment ? "TEAMCLAUDE_${lib.removePrefix "TEAMROUTER_" variable}")
+  );
+
   defaultPackage = pkgs.callPackage ./package.nix { };
   configFile =
-    if cfg.configFile == null then "${config.xdg.configHome}/teamclaude.json" else cfg.configFile;
+    if cfg.configFile == null then "${config.xdg.configHome}/${name}.json" else cfg.configFile;
   stateDirectory =
-    if cfg.stateDirectory == null then "${config.xdg.stateHome}/teamclaude" else cfg.stateDirectory;
+    if cfg.stateDirectory == null then "${config.xdg.stateHome}/${name}" else cfg.stateDirectory;
 
   serverArgs = [
     "server"
@@ -33,7 +58,7 @@ let
   ]
   ++ cfg.extraArgs;
 
-  preStart = pkgs.writeShellScript "teamclaude-user-pre-start" (
+  preStart = pkgs.writeShellScript "teamrouter-user-pre-start" (
     ''
       set -eu
 
@@ -56,31 +81,36 @@ let
   );
 in
 {
-  options.services.teamclaude = {
-    enable = mkEnableOption "TeamClaude user proxy service";
+  imports = map (
+    option: lib.mkRenamedOptionModule [ "services" "teamclaude" option ] [ "services" "teamrouter" option ]
+  ) optionNames;
+
+  options.services.teamrouter = {
+    enable = mkEnableOption "TeamRouter user proxy service";
 
     package = mkOption {
       type = types.package;
       default = defaultPackage;
       defaultText = literalExpression "pkgs.callPackage ./nix/package.nix { }";
-      description = "TeamClaude package to run.";
+      description = "TeamRouter package to run.";
     };
 
     installPackage = mkOption {
       type = types.bool;
       default = true;
-      description = "Whether to add the TeamClaude CLI package to home.packages.";
+      description = "Whether to add the TeamRouter CLI package to home.packages.";
     };
 
     configFile = mkOption {
       type = types.nullOr types.str;
       default = null;
-      example = literalExpression ''"''${config.home.homeDirectory}/secrets/teamclaude.json"'';
+      example = literalExpression ''"''${config.home.homeDirectory}/secrets/teamrouter.json"'';
       description = ''
-        Mutable TeamClaude config path. When null, the module uses
-        xdg.configHome/teamclaude.json.
+        Mutable TeamRouter config path. When null, the module uses
+        xdg.configHome/teamrouter.json, or teamclaude.json there when
+        home.stateVersion is older than 27.05.
 
-        This should be writable by the user service because TeamClaude persists
+        This should be writable by the user service because TeamRouter persists
         refreshed OAuth tokens, account changes, routes, quota settings, and
         runtime state next to the config.
       '';
@@ -89,7 +119,7 @@ in
     configSource = mkOption {
       type = types.nullOr types.str;
       default = null;
-      example = literalExpression "config.sops.secrets.teamclaude-config.path";
+      example = literalExpression "config.sops.secrets.teamrouter-config.path";
       description = ''
         Optional seed config copied to configFile only when configFile does not
         already exist. This is intended for sops-nix Home Manager integration or
@@ -100,10 +130,11 @@ in
     stateDirectory = mkOption {
       type = types.nullOr types.str;
       default = null;
-      example = literalExpression ''"''${config.home.homeDirectory}/teamclaude"'';
+      example = literalExpression ''"''${config.home.homeDirectory}/teamrouter"'';
       description = ''
         Working directory created for the user service. When null, the module
-        uses xdg.stateHome/teamclaude.
+        uses xdg.stateHome/teamrouter, or teamclaude there when
+        home.stateVersion is older than 27.05.
       '';
     };
 
@@ -112,15 +143,15 @@ in
       default = null;
       example = "127.0.0.1";
       description = ''
-        Optional bind host override passed through TEAMCLAUDE_HOST. Leave null
-        to use TeamClaude's config/default behavior.
+        Optional bind host override passed through TEAMROUTER_HOST. Leave null
+        to use TeamRouter's config/default behavior.
       '';
     };
 
     logDirectory = mkOption {
       type = types.nullOr types.str;
       default = null;
-      example = literalExpression ''"''${config.xdg.stateHome}/teamclaude/logs"'';
+      example = literalExpression ''"''${config.xdg.stateHome}/teamrouter/logs"'';
       description = "Optional request/response log directory passed via --log-to.";
     };
 
@@ -128,16 +159,16 @@ in
       type = types.listOf types.str;
       default = [ ];
       example = [ "--no-tui" ];
-      description = "Extra command-line arguments appended to teamclaude server --headless.";
+      description = "Extra command-line arguments appended to teamrouter server --headless.";
     };
 
     environment = mkOption {
       type = types.attrsOf types.str;
       default = { };
       example = {
-        TEAMCLAUDE_UPSTREAM_HEADERS_TIMEOUT_MS = "120000";
+        TEAMROUTER_UPSTREAM_HEADERS_TIMEOUT_MS = "120000";
       };
-      description = "Extra environment variables for the TeamClaude user service.";
+      description = "Extra environment variables for the TeamRouter user service.";
     };
 
     serviceConfig = mkOption {
@@ -155,9 +186,9 @@ in
   config = mkIf cfg.enable {
     home.packages = mkIf cfg.installPackage [ cfg.package ];
 
-    systemd.user.services.teamclaude = {
+    systemd.user.services.teamrouter = {
       Unit = {
-        Description = "TeamClaude proxy";
+        Description = "TeamRouter proxy";
       };
 
       Service = {
@@ -169,14 +200,18 @@ in
         WorkingDirectory = stateDirectory;
         # Quoted, as NixOS quotes its units: systemd splits an unquoted line at spaces.
         Environment = map builtins.toJSON (
-          [
-            "TEAMCLAUDE_CONFIG=${configFile}"
-            "TEAMCLAUDE_DISABLE_AUTOUPDATE=1"
-          ]
-          ++ lib.optionals (cfg.host != null) [
-            "TEAMCLAUDE_HOST=${cfg.host}"
-          ]
-          ++ lib.mapAttrsToList (name: value: "${name}=${value}") cfg.environment
+          lib.mapAttrsToList (variable: value: "${variable}=${value}") (
+            unlessGiven (
+              {
+                TEAMROUTER_CONFIG = configFile;
+                TEAMROUTER_DISABLE_AUTOUPDATE = "1";
+              }
+              // lib.optionalAttrs (cfg.host != null) {
+                TEAMROUTER_HOST = cfg.host;
+              }
+            )
+          )
+          ++ lib.mapAttrsToList (variable: value: "${variable}=${value}") cfg.environment
         );
       }
       // cfg.serviceConfig;

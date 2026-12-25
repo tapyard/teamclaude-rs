@@ -70,14 +70,14 @@ pub fn redeem_policy_warnings(config: &Value) -> Vec<String> {
             return;
         }
         let shown = safe_line(&js::stringify(value), 40);
-        lines.push(format!("[TeamClaude] {key} is {shown}, which is not {wanted}, so the {limit} is off"));
+        lines.push(format!("[TeamRouter] {key} is {shown}, which is not {wanted}, so the {limit} is off"));
     };
     check("autoRedeemMinDaysToReset", 0.0, policy.min_days_to_reset, "a number of days above 0", "minimum-days floor");
     check("autoRedeemMaxShare", 1.0, policy.max_share, "a fraction strictly between 0 and 1", "cohort share cap");
     check("autoRedeemMaxPerDay", 0.0, policy.max_per_day, "a whole number above 0", "per-day cap");
     if policy.min_days_to_reset >= 7.0 {
         lines.push(format!(
-            "[TeamClaude] autoRedeemMinDaysToReset is {}, but an account whose 7-day weekly window has run out is always less than 7 days from its reset, so no Codex credit on such a window is redeemed automatically (the usage parser also reads a window of up to 7.7 days as weekly)",
+            "[TeamRouter] autoRedeemMinDaysToReset is {}, but an account whose 7-day weekly window has run out is always less than 7 days from its reset, so no Codex credit on such a window is redeemed automatically (the usage parser also reads a window of up to 7.7 days as weekly)",
             to_string(policy.min_days_to_reset)
         ));
     }

@@ -73,7 +73,7 @@ fn answers_already_on_their_way_do_not_lengthen_the_hold() {
     assert_eq!(
         printed.lines(),
         [format!(
-            "[TeamClaude] Account \"gateway\" held out of rotation for 60s: {WHY} — it will be retried after that; if it keeps failing, check the key in the config"
+            "[TeamRouter] Account \"gateway\" held out of rotation for 60s: {WHY} — it will be retried after that; if it keeps failing, check the key in the config"
         )]
     );
 }
@@ -87,7 +87,7 @@ fn a_login_is_taken_out_for_good() {
     m.mark_credential_rejected(0, "upstream rejected its token (401) and it has no refresh token");
     assert_eq!((a.borrow().status, a.borrow().credential_rejected_until), (AccountStatus::Error, None));
     assert_eq!(a.borrow().credential_rejections, 0);
-    assert!(printed.text().contains("taken out of rotation") && printed.text().contains("teamclaude login"));
+    assert!(printed.text().contains("taken out of rotation") && printed.text().contains("teamrouter login"));
     clock.advance(DAY);
     assert_eq!(m.unavailable_reason(&a, None, None), Some("error"));
 }
@@ -414,8 +414,8 @@ fn a_family_refusal_holds_the_family_until_it_ends_or_is_served() {
     assert_eq!(
         printed.lines(),
         [
-            "[TeamClaude] Account \"a\" hold for Fable (usage credits required) expired; the next request re-checks it",
-            "[TeamClaude] Account \"a\" served Fable; it is back in rotation for it",
+            "[TeamRouter] Account \"a\" hold for Fable (usage credits required) expired; the next request re-checks it",
+            "[TeamRouter] Account \"a\" served Fable; it is back in rotation for it",
         ]
     );
 }
@@ -492,10 +492,10 @@ fn the_end_of_a_hold_names_what_still_bars_the_account() {
         [&printed.lines()[1], &printed.lines()[3]],
         [
             &format!(
-                "[TeamClaude] Account \"a\" rate limit expired, marking active (still barred by its unified5h quota until {})",
+                "[TeamRouter] Account \"a\" rate limit expired, marking active (still barred by its unified5h quota until {})",
                 date::iso_string(reset)
             ),
-            &"[TeamClaude] Account \"a\" rate limit expired, marking active".to_string(),
+            &"[TeamRouter] Account \"a\" rate limit expired, marking active".to_string(),
         ]
     );
 }

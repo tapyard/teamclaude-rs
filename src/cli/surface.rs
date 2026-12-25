@@ -14,8 +14,9 @@ use crate::brand::env_var;
 use crate::claude_code_surface::render_status_line;
 use crate::clock::with_timeout;
 use crate::config::load_config_with;
+use crate::control_client::control_fetch;
 use crate::error::{Error, Result};
-use crate::transport::fetch::{FetchOptions, fetch};
+use crate::transport::fetch::FetchOptions;
 use crate::{console, env, js};
 
 /// Claude Code's JSON on stdin is not larger than this.
@@ -62,20 +63,20 @@ async fn read_stdin_json() -> Result<Value> {
 }
 
 /// How long the status line and the Stop hook wait for the server: a second, since Claude Code draws nothing while
-/// they run. TEAMCLAUDE_SURFACE_TIMEOUT_MS sets another budget.
+/// they run. TEAMROUTER_SURFACE_TIMEOUT_MS sets another budget.
 fn surface_timeout_ms() -> f64 {
     let configured = env_var("SURFACE_TIMEOUT_MS").map_or(f64::NAN, |v| js::parse_number(&v));
     if configured > 0.0 { configured } else { 1000.0 }
 }
 
 /// GET a control route of the running server; `Null` when it does not answer OK within the budget.
-async fn surface_get(config: &Value, path: &str) -> Value {
+async fn surface_get(config: &Value, route: &str) -> Value {
     let proxy = &config["proxy"];
     let text = |key: &str| proxy.get(key).map_or_else(|| "undefined".into(), js::string_of);
     let request = FetchOptions { headers: [("x-api-key", text("apiKey").as_str())].into(), ..FetchOptions::default() };
-    let url = format!("http://localhost:{}{path}", text("port"));
+    let base = format!("http://localhost:{}", text("port"));
     let exchange = async {
-        let response = fetch(&url, request).await?;
+        let response = control_fetch(&base, route, request).await?;
         if response.ok() { response.json().await } else { Ok(Value::Null) }
     };
     match with_timeout(surface_timeout_ms(), exchange).await {
@@ -94,8 +95,8 @@ async fn surface_advice(config: &Value, stdin_id: &Value) -> Option<(String, Val
         }
     }
     for id in ids {
-        let path = format!("/teamclaude/session-advice?session={}", js::string::encode_uri_component(&id));
-        let advice = surface_get(config, &path).await;
+        let route = format!("/session-advice?session={}", js::string::encode_uri_component(&id));
+        let advice = surface_get(config, &route).await;
         if js::truthy(&advice["account"]) {
             return Some((id, advice));
         }
@@ -115,7 +116,7 @@ pub async fn statusline_command(_args: &Args) -> Result<i32> {
     if let Some(config) = local_config() {
         let input = read_stdin_json().await.unwrap_or_default();
         let (found, quota) =
-            tokio::join!(surface_advice(&config, &input["session_id"]), surface_get(&config, "/teamclaude/quota"));
+            tokio::join!(surface_advice(&config, &input["session_id"]), surface_get(&config, "/quota"));
         line = render_status_line(&found.map_or(Value::Null, |(_, advice)| advice), &quota);
     }
     console::write_stdout(&format!("{line}\n"));
@@ -126,7 +127,9 @@ pub async fn statusline_command(_args: &Args) -> Result<i32> {
 pub async fn stop_hook_command(_args: &Args) -> Result<i32> {
     let Some(config) = local_config() else { return Ok(0) };
     let Ok(input) = read_stdin_json().await else { return Ok(0) };
-    let Some((id, advice)) = surface_advice(&config, &input["session_id"]).await else { return Ok(0) };
+    let Some((id, advice)) = surface_advice(&config, &input["session_id"]).await else {
+        return Ok(0);
+    };
     if let Ok(Some(output)) = stop_hook_turn(&notice_dir(), &id, &advice) {
         console::write_stdout(&format!("{}\n", js::stringify(&output)));
     }
@@ -140,7 +143,7 @@ mod tests {
     #[test]
     fn the_budget_for_the_server_comes_from_the_environment() {
         let budget = |value| {
-            let _env = crate::env::scoped(&[("TEAMCLAUDE_SURFACE_TIMEOUT_MS", value)]);
+            let _env = crate::env::scoped(&[("TEAMROUTER_SURFACE_TIMEOUT_MS", value)]);
             surface_timeout_ms()
         };
         assert_eq!(budget(None), 1000.0);

@@ -594,7 +594,7 @@ impl Tui {
                 held: String::new(),
                 timer: None,
                 timer_gen: 0,
-                link_id: format!("teamclaude-login-{serial}"),
+                link_id: format!("teamrouter-login-{serial}"),
                 serial,
             });
             ui.mode = Mode::Login;

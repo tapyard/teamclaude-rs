@@ -573,7 +573,7 @@ impl ResetActions {
                 format!("{}m", js::to_string((age / 60_000.0).floor()))
             };
             (self.claude.log)(&format!(
-                "[TeamClaude] Manual reset on \"{name}\": fresh reset read failed ({error}); claiming on the reading from {ago} ago — upstream checks the claim"
+                "[TeamRouter] Manual reset on \"{name}\": fresh reset read failed ({error}); claiming on the reading from {ago} ago — upstream checks the claim"
             ));
             details = ResetDetails { error: None, ..fallback };
         }

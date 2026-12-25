@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export NODE=${NODE:-$(command -v node || echo "$HOME/.local/bin/node")}
 TEST=$(scripts/cargo.sh test --lib --no-run --message-format=json |
-  "$NODE" -e 'for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { if (l[0] !== "{") continue; const m = JSON.parse(l); if (m.executable && m.target.name === "teamclaude") console.log(m.executable); }' | tail -1)
+  "$NODE" -e 'for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { if (l[0] !== "{") continue; const m = JSON.parse(l); if (m.executable && m.target.name === "teamrouter") console.log(m.executable); }' | tail -1)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 export TEST WORK

@@ -262,7 +262,7 @@ pub async fn handle_mcp_message(body_text: &str, headers: &Headers, server: &Mcp
         }
         Err(ToolError::Protocol(error)) => failure(id, error, stateless),
         Err(ToolError::Failed(error)) => {
-            console_error!("[TeamClaude] MCP request failed: {}", error.message);
+            console_error!("[TeamRouter] MCP request failed: {}", error.message);
             failure(id, McpError::new(INTERNAL_ERROR, "Internal error; see the proxy log"), stateless)
         }
     }

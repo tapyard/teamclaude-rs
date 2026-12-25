@@ -174,7 +174,7 @@ impl Parts {
                 // Clients read here what the server can do, and compare it with versions of the original.
                 "version": crate::updater::ORIGINAL_VERSION,
                 "versionLabel": identity.version_label,
-                "implementation": {"name": env!("CARGO_PKG_NAME"), "version": crate::updater::current_version()},
+                "implementation": {"name": crate::updater::CRATE_NAME, "version": crate::updater::current_version()},
                 "updateAvailable": identity.update_available,
                 "startedAt": iso_string(identity.started_at),
                 "uptimeSeconds": number(js::round((now_ms() - identity.started_at) / 1000.0)),

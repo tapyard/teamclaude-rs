@@ -50,14 +50,14 @@ one heavy build may run at a time. Set `DCARGO=cargo` to use your own `cargo` th
 
 | Command | What it checks | Needs |
 |---|---|---|
-| `node compare/run.mjs` | the same scenarios against Node and Rust, with a fake provider; see [compare/README.md](../compare/README.md) | Node 26, `unshare`, `ip`, `script`, `tmp/node`, `target/release/teamclaude` |
+| `node compare/run.mjs` | the same scenarios against Node and Rust, with a fake provider; see [compare/README.md](../compare/README.md) | Node 26, `unshare`, `ip`, `script`, `tmp/node`, `target/release/teamrouter` |
 | `scripts/node-suite.sh` | the original's own whole-program tests, run against the Rust binary | the same |
 | `compare/decisions/run.sh` | the choice of account, operation by operation, over random pools; see [its README](../compare/decisions/README.md) | Node, `tmp/node` |
 | `node bench/run.mjs` | memory and latency of both, see [benchmarks.md](benchmarks.md) | Node, `taskset`, `unshare`, `tmp/node` |
 | `scripts/check-image.sh` | the container image, built both ways and run with fake accounts | rootless podman, `python3` |
 | `scripts/check-nix.sh` | the Nix package and modules | rootless podman, network |
 
-`compare/run.mjs` and `node-suite.sh` use `target/release/teamclaude` unless told otherwise, so build it first
+`compare/run.mjs` and `node-suite.sh` use `target/release/teamrouter` unless told otherwise, so build it first
 (`cargo build --release`).
 
 ## Code

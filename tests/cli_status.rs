@@ -1,4 +1,4 @@
-//! `teamclaude status`, `local`, `attach` and `callback` as the program runs them, against stand-ins on loopback.
+//! `teamrouter status`, `local`, `attach` and `callback` as the program runs them, against stand-ins on loopback.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -39,7 +39,7 @@ fn port_of(url: &str) -> u16 {
 }
 
 fn big_status() -> Value {
-    let reset = teamclaude::clock::now_ms() as u64 + 3_600_000;
+    let reset = teamrouter::clock::now_ms() as u64 + 3_600_000;
     let accounts: Vec<Value> = (0..400)
         .map(|i| {
             json!({
@@ -77,11 +77,11 @@ async fn control_plane(status: Value) -> FakeUpstream {
 #[tokio::test(flavor = "local")]
 async fn status_json_through_a_pipe_delivers_the_whole_payload_before_exiting() {
     let status = big_status();
-    let expected = teamclaude::js::stringify_indent(&status, 2);
+    let expected = teamrouter::js::stringify_indent(&status, 2);
     assert!(expected.len() > 64 * 1024, "the fixture must outgrow the pipe buffer to prove anything");
     let server = control_plane(status.clone()).await;
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port_of(&server.url()))));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port_of(&server.url()))));
 
     let res = invoke(&dir, &["status", "--json"], &[]).await;
     assert_eq!(res.status.code(), Some(0), "{}", res.stderr);
@@ -99,7 +99,7 @@ async fn status_json_through_a_pipe_delivers_the_whole_payload_before_exiting() 
 async fn status_renders_the_payload_and_colours_only_when_asked() {
     let server = control_plane(big_status()).await;
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port_of(&server.url()))));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port_of(&server.url()))));
     let plain = invoke(&dir, &["status"], &[]).await;
     assert_eq!(plain.status.code(), Some(0), "{}", plain.stderr);
     assert!(plain.stdout.contains("account-0@example.com") && !plain.stdout.contains('\x1b'));
@@ -114,19 +114,19 @@ async fn status_renders_the_payload_and_colours_only_when_asked() {
 async fn status_tells_a_down_server_from_a_silent_one() {
     let dir = TempDir::new();
     let port = closed_port().await;
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port)));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port)));
     let res = invoke(&dir, &["status"], &[]).await;
     assert_eq!(res.status.code(), Some(1));
     assert_eq!(
         res.stderr,
         format!(
-            "Cannot connect to proxy at localhost:{port}\nIs the server running? Start with: teamclaude server\nDetails: fetch failed\n"
+            "Cannot connect to proxy at localhost:{port}\nIs the server running? Start with: teamrouter server\nDetails: fetch failed\n"
         )
     );
 
     let silent = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let port = silent.local_addr().expect("its address").port();
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port)));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port)));
     let res = invoke(&dir, &["status"], &[("TEAMCLAUDE_STATUS_TIMEOUT_MS", "100")]).await;
     assert_eq!(res.status.code(), Some(1));
     assert!(res.stderr.contains("did not answer status within 100ms."), "{}", res.stderr);
@@ -148,11 +148,11 @@ async fn the_status_route_reports_the_running_package_version() {
         })
     };
     let mut server = spawn_server(config, SpawnOptions::default()).await;
-    let status = support::get(server.port, "/teamclaude/status", &[("x-api-key", "tc-test")]).await.json();
+    let status = support::get(server.port, "/teamrouter/status", &[("x-api-key", "tc-test")]).await.json();
     let block = &status["server"];
     // Clients decide by it what a server can do, so it is the version of the original.
     assert_eq!(block["version"], "1.1.34");
-    assert_eq!(block["implementation"], json!({"name": "teamclaude-rs", "version": env!("CARGO_PKG_VERSION")}));
+    assert_eq!(block["implementation"], json!({"name": "teamrouter-rs", "version": env!("CARGO_PKG_VERSION")}));
     assert!(block["startedAt"].is_string(), "{block}");
     assert_eq!(block["pid"], server.pid);
     assert!(block["versionLabel"].as_str().is_some_and(|label| !label.trim().is_empty()), "{block}");
@@ -165,10 +165,10 @@ async fn the_status_route_reports_the_running_package_version() {
 #[tokio::test(flavor = "local")]
 async fn attach_needs_a_terminal() {
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_at(1)));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(1)));
     let res = invoke(&dir, &["attach"], &[]).await;
     assert_eq!(res.status.code(), Some(1));
-    assert_eq!(res.stderr, "teamclaude attach needs a terminal. For a one-shot readout use: teamclaude status\n");
+    assert_eq!(res.stderr, "teamrouter attach needs a terminal. For a one-shot readout use: teamrouter status\n");
 }
 
 #[tokio::test(flavor = "local")]
@@ -176,7 +176,7 @@ async fn local_status_shows_the_servers_instance_or_what_is_configured() {
     let status = json!({"localAI": {"state": "stopped", "models": ["q"], "imageModel": "i", "log": ["one"]}});
     let server = control_plane(status).await;
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port_of(&server.url()))));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port_of(&server.url()))));
     let res = invoke(&dir, &["local"], &[]).await;
     assert_eq!(res.status.code(), Some(0), "{}", res.stderr);
     assert_eq!(
@@ -185,19 +185,19 @@ async fn local_status_shows_the_servers_instance_or_what_is_configured() {
     );
 
     let port = closed_port().await;
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port)));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port)));
     let res = invoke(&dir, &["local", "status"], &[]).await;
     assert_eq!(res.status.code(), Some(0), "{}", res.stderr);
     assert_eq!(
         res.stdout,
         format!(
-            "No server answers on port {port}.\nlocalAI: not enabled, version latest\nNo oxinfer installed (teamclaude local install).\n"
+            "No server answers on port {port}.\nlocalAI: not enabled, version latest\nNo oxinfer installed (teamrouter local install).\n"
         )
     );
 
     let res = invoke(&dir, &["local", "nonsense"], &[]).await;
     assert_eq!(res.status.code(), Some(1));
-    assert!(res.stderr.starts_with("Usage: teamclaude local install"), "{}", res.stderr);
+    assert!(res.stderr.starts_with("Usage: teamrouter local install"), "{}", res.stderr);
 }
 
 #[tokio::test(flavor = "local")]
@@ -205,7 +205,7 @@ async fn local_install_downloads_nothing_when_a_binary_is_configured() {
     let dir = TempDir::new();
     let mut config = config_at(1);
     config["localAI"] = json!({"binary": "/opt/oxinfer"});
-    dir.write("config.json", teamclaude::js::stringify(&config));
+    dir.write("config.json", teamrouter::js::stringify(&config));
     let res = invoke(&dir, &["local", "install"], &[]).await;
     assert_eq!(res.status.code(), Some(0), "{}", res.stderr);
     assert_eq!(
@@ -214,7 +214,7 @@ async fn local_install_downloads_nothing_when_a_binary_is_configured() {
     );
 
     config["localAI"] = json!(7);
-    dir.write("config.json", teamclaude::js::stringify(&config));
+    dir.write("config.json", teamrouter::js::stringify(&config));
     let res = invoke(&dir, &["local", "install"], &[]).await;
     assert_eq!(res.status.code(), Some(1));
     assert!(res.stderr.starts_with("Bad localAI setting in "), "{}", res.stderr);
@@ -261,7 +261,7 @@ async fn mock_api(store: Rc<RefCell<Store>>) -> FakeUpstream {
             "/_special/rest/OAuth2:token" => {
                 let form = pairs(&body);
                 let verifier = value(&form, "code_verifier");
-                let challenge = teamclaude::callback_auth::pkce_challenge(verifier);
+                let challenge = teamrouter::callback_auth::pkce_challenge(verifier);
                 let shown = store.codes.iter().any(|(code, c)| code == value(&form, "code") && *c == challenge);
                 if !shown {
                     return refused("error_invalid_grant");
@@ -274,7 +274,7 @@ async fn mock_api(store: Rc<RefCell<Store>>) -> FakeUpstream {
                 Reply::json(200, &json!({"sub": "oaur-1", "email": "someone@example.com", "name": "Some\u{1b}[2JOne"}))
             }
             "/_special/rest/OAuth2:revoke" => {
-                let token = teamclaude::js::parse(&body).map(|b| b["token"].as_str().unwrap_or("").to_string());
+                let token = teamrouter::js::parse(&body).map(|b| b["token"].as_str().unwrap_or("").to_string());
                 store.revoked.push(token.unwrap_or_default());
                 Reply::json(200, &json!({"result": "success"}))
             }
@@ -284,7 +284,7 @@ async fn mock_api(store: Rc<RefCell<Store>>) -> FakeUpstream {
     .await
 }
 
-/// Run `teamclaude callback …`. Stdin is closed at once unless `approve`, when the printed URL is approved and the
+/// Run `teamrouter callback …`. Stdin is closed at once unless `approve`, when the printed URL is approved and the
 /// code it shows is typed.
 async fn callback(dir: &TempDir, base: &str, args: &[&str], approve: bool) -> Finished {
     let mut child = command(dir)
@@ -346,14 +346,14 @@ async fn callback_login_status_and_logout() {
     let login = callback(&dir, &base, &["login", "--no-browser"], true).await;
     assert_eq!(login.status.code(), Some(0), "{}", login.stderr);
     // The phishing warning comes before the URL, so that it is read before approving.
-    let warned = login.stdout.find(teamclaude::callback_auth::CALLBACK_PHISHING_WARNING[0]);
+    let warned = login.stdout.find(teamrouter::callback_auth::CALLBACK_PHISHING_WARNING[0]);
     assert!(warned.is_some() && warned < login.stdout.find("Open this URL"), "{}", login.stdout);
     let url = format!("{base}/_rest/OAuth2:auth?response_type=code&client_id={CLIENT}&redirect_uri=showcode%3A&");
     assert!(login.stdout.contains(&url), "{}", login.stdout);
     assert!(login.stderr.contains("Paste the code callback.net shows after you approve: "), "{}", login.stderr);
     assert!(!login.stdout.contains("Waiting for approval"));
     assert!(login.stdout.contains("Signed in to callback.net as Some One <someone@example.com>"), "{}", login.stdout);
-    let saved = teamclaude::js::parse(&dir.read("config.callback.json")).expect("the saved token");
+    let saved = teamrouter::js::parse(&dir.read("config.callback.json")).expect("the saved token");
     assert_eq!((&saved["access_token"], &saved["client_id"]), (&json!("at-1"), &json!(CLIENT)));
     assert!(!dir.join("config.json").exists(), "signing in does not create the config");
 
@@ -380,21 +380,21 @@ async fn callback_login_status_and_logout() {
 
     let bad = callback(&dir, &base, &["frobnicate"], false).await;
     assert_eq!(bad.status.code(), Some(1));
-    assert!(bad.stderr.contains("Usage: teamclaude callback login"), "{}", bad.stderr);
+    assert!(bad.stderr.contains("Usage: teamrouter callback login"), "{}", bad.stderr);
 }
 
 #[tokio::test(flavor = "local")]
 async fn callback_sync_needs_a_running_server_and_reports_the_pass() {
     let dir = TempDir::new();
     let port = closed_port().await;
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port)));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port)));
     let res = invoke(&dir, &["callback", "sync"], &[]).await;
     assert_eq!(res.status.code(), Some(1));
     assert!(res.stderr.starts_with("No server is running; it syncs with callback.net"), "{}", res.stderr);
 
     let status = json!({"callbackSync": {"rows": 1, "lastSyncAt": 1_700_000_000_000_u64}});
     let server = control_plane(status).await;
-    dir.write("config.json", teamclaude::js::stringify(&config_at(port_of(&server.url()))));
+    dir.write("config.json", teamrouter::js::stringify(&config_at(port_of(&server.url()))));
     let res = invoke(&dir, &["callback", "sync"], &[]).await;
     assert_eq!(res.status.code(), Some(0), "{}", res.stderr);
     assert_eq!(res.stdout, "Synced with callback.net: 1 account in the store (last pass 2023-11-14T22:13:20.000Z).\n");
@@ -406,7 +406,7 @@ async fn a_server_signed_in_to_callback_net_warns_about_phishing_at_start() {
     // The session token lives beside the config; the store is a dead port, so the sync pass fails offline.
     let dir = TempDir::new();
     let token = json!({"access_token": "at-1", "refresh_token": "rt-1", "client_id": CLIENT, "obtained_at": 1});
-    dir.write("config.callback.json", teamclaude::js::stringify(&token));
+    dir.write("config.callback.json", teamrouter::js::stringify(&token));
     let base = format!("http://127.0.0.1:{}", closed_port().await);
     let config = |_| {
         json!({"proxy": {"apiKey": "tc-test"}, "upstreamProxy": false,
@@ -419,7 +419,7 @@ async fn a_server_signed_in_to_callback_net_warns_about_phishing_at_start() {
     let mut server = support::spawn::spawn_server_in(dir, config, SpawnOptions { env, args: Vec::new() }).await;
     // The server may answer before it has said all of this.
     let mut said = vec!["Signed in to callback.net: account tokens are synced"];
-    said.extend(teamclaude::callback_auth::CALLBACK_PHISHING_WARNING);
+    said.extend(teamrouter::callback_auth::CALLBACK_PHISHING_WARNING);
     support::eventually("the phishing warning at start", || {
         let output = server.output();
         said.iter().all(|line| output.contains(line))

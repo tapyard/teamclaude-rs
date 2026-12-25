@@ -45,7 +45,7 @@ regexes = ['''^(?:Users/(?:a|x)|home/(?:a|o|op|u|x|somebody|first))$''']
 description = "Paths inside a comparison record, not on a disk"
 condition = "AND"
 paths = ['''^compare/allowed\.json$''']
-regexes = ['''^home/(?:activity\.log|logs|\.config)$''']
+regexes = ['''^home/(?:activity\.log|logs|xdg|\.config)$''']
 
 [[rules]]
 id = "private-ip"

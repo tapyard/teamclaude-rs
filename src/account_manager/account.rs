@@ -592,12 +592,12 @@ pub fn make_account(entry: &Value, index: i64, listener: Option<&ListenAddress>)
     let name = shown_name(entry);
     if ignored("allowExtraUsage") {
         console_warn!(
-            "[TeamClaude] Account \"{name}\": allowExtraUsage is ignored — only an Anthropic OAuth account can serve on extra usage"
+            "[TeamRouter] Account \"{name}\": allowExtraUsage is ignored — only an Anthropic OAuth account can serve on extra usage"
         );
     }
     if ignored("preferExtraUsage") {
         console_warn!(
-            "[TeamClaude] Account \"{name}\": preferExtraUsage is ignored: set allowExtraUsage: true on an Anthropic OAuth account"
+            "[TeamRouter] Account \"{name}\": preferExtraUsage is ignored: set allowExtraUsage: true on an Anthropic OAuth account"
         );
     }
     Account {
@@ -659,7 +659,7 @@ pub fn account_routing(entry: &Value, listener: Option<&ListenAddress>) -> Optio
     match parse_routing_url(entry["routing"].as_str().unwrap_or("")) {
         Ok(Some(routing)) if is_self_proxy(&routing.host, routing.port, listener) => {
             console_log!(
-                "[TeamClaude] Account \"{}\": ignoring routing — that address is this server ({}), and a request sent through it would loop back here",
+                "[TeamRouter] Account \"{}\": ignoring routing — that address is this server ({}), and a request sent through it would loop back here",
                 name(),
                 describe_routing(&routing)
             );
@@ -668,7 +668,7 @@ pub fn account_routing(entry: &Value, listener: Option<&ListenAddress>) -> Optio
         Ok(routing) => routing,
         Err(err) => {
             let why = safe_line(&err.message, 200);
-            console_log!("[TeamClaude] Account \"{}\": ignoring routing — {why}", name());
+            console_log!("[TeamRouter] Account \"{}\": ignoring routing — {why}", name());
             None
         }
     }
@@ -681,7 +681,7 @@ pub fn account_switch_threshold(entry: &Value) -> Value {
     let (value, rejected) = sanitize_switch_threshold(&entry["switchThreshold"]);
     if !rejected.is_empty() {
         console_log!(
-            "[TeamClaude] Account \"{}\": ignoring {} — a switch threshold must be a number above 0 and at most 1 (0.98 means 98%)",
+            "[TeamRouter] Account \"{}\": ignoring {} — a switch threshold must be a number above 0 and at most 1 (0.98 means 98%)",
             shown_name(entry),
             safe_line(&rejected.join(", "), 160)
         );
@@ -709,7 +709,7 @@ pub fn account_ends_at(entry: &Value) -> Option<f64> {
     let ends_at = parse_ends_at(written);
     if ends_at.is_none() {
         console_log!(
-            "[TeamClaude] Account \"{}\": ignoring endsAt {} — an end time is epoch milliseconds or an ISO 8601 date such as 2026-12-01 or 2026-12-01T09:00:00Z",
+            "[TeamRouter] Account \"{}\": ignoring endsAt {} — an end time is epoch milliseconds or an ISO 8601 date such as 2026-12-01 or 2026-12-01T09:00:00Z",
             shown_name(entry),
             safe_line(&js::stringify(written), 80)
         );
@@ -829,7 +829,7 @@ pub fn distribution_mode(setting: &Value) -> DistributionMode {
         "off" | "false" | "no" | "0" => return DistributionMode::Off,
         "on" | "true" | "yes" | "1" | "even" => {}
         _ if first_warning("distributeSessions", &value) => console_warn!(
-            "[TeamClaude] distributeSessions: unrecognised value {}, distributing evenly (valid: true, false, \"adaptive\", \"load\")",
+            "[TeamRouter] distributeSessions: unrecognised value {}, distributing evenly (valid: true, false, \"adaptive\", \"load\")",
             js::stringify(setting)
         ),
         _ => {}
@@ -868,7 +868,7 @@ pub fn advisor_eligibility_mode(setting: &Value) -> AdvisorEligibility {
     let shown = safe_line(&js::stringify(setting), 64);
     if first_warning("advisorEligibility", &shown) {
         console_warn!(
-            "[TeamClaude] advisorEligibility: unrecognised value {shown}, using \"strict\" (valid: \"strict\", \"prefer\")"
+            "[TeamRouter] advisorEligibility: unrecognised value {shown}, using \"strict\" (valid: \"strict\", \"prefer\")"
         );
     }
     AdvisorEligibility::Strict

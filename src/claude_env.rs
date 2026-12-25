@@ -139,7 +139,7 @@ impl Default for ClaudeEnv<'_> {
 }
 
 /// The shell `export` lines that point Claude Code, or a tool that spawns it, at the proxy. The environment of
-/// `teamclaude run`, as text.
+/// `teamrouter run`, as text.
 pub fn build_claude_env_lines(options: ClaudeEnv<'_>) -> Result<Vec<String>> {
     let pin = js::trim(options.account.unwrap_or(""));
     // The port is interpolated unquoted into URLs the shell evaluates, so it has to be one.

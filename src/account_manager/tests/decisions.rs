@@ -6,7 +6,7 @@
 //! `record.mjs` watches the sample's own tests: `tests/fixtures/sample-cases.jsonl.gz` holds what each of them did with its
 //! managers, and `sample.rs` replays them by name.
 
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, Read};
 
 use futures_util::FutureExt;
 
@@ -447,12 +447,14 @@ fn replay(trace: impl BufRead) -> (usize, usize, Vec<String>) {
     (pools, operations, wrong)
 }
 
-/// A trace, packed when it is one of the fixtures.
+/// A trace, packed when it is one of the fixtures. The sample's lines are compared under the new name.
 fn open(path: &std::path::Path) -> Box<dyn BufRead> {
     let file = std::fs::File::open(path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
     let packed = path.extension().is_some_and(|ext| ext == "gz");
-    let read: Box<dyn Read> = if packed { Box::new(flate2::read::GzDecoder::new(file)) } else { Box::new(file) };
-    Box::new(BufReader::new(read))
+    let mut read: Box<dyn Read> = if packed { Box::new(flate2::read::GzDecoder::new(file)) } else { Box::new(file) };
+    let mut text = String::new();
+    read.read_to_string(&mut text).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    Box::new(std::io::Cursor::new(crate::support::renamed(&text)))
 }
 
 fn fixture(name: &str) -> std::path::PathBuf {

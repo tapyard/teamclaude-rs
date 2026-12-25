@@ -75,7 +75,7 @@ pub fn exhausted_message(candidates: &[Candidate], model: Option<&str>, retry_af
         return if cordoned > 0 {
             let or_disabled = if disabled > 0 { format!(" or disabled ({disabled})") } else { String::new() };
             format!(
-                "{none} every account eligible for it is cordoned ({cordoned}){or_disabled}, and a cordoned account takes no new conversations (teamclaude uncordon <account> puts one back)."
+                "{none} every account eligible for it is cordoned ({cordoned}){or_disabled}, and a cordoned account takes no new conversations (teamrouter uncordon <account> puts one back)."
             )
         } else if disabled > 0 {
             format!("{none} every account eligible for it is disabled ({disabled}).")
@@ -119,21 +119,21 @@ pub fn exhausted_message(candidates: &[Candidate], model: Option<&str>, retry_af
     let mut blockers = Vec::new();
     if !relogin.is_empty() {
         blockers.push(format!(
-            "{} {} re-login (run: teamclaude login)",
+            "{} {} re-login (run: teamrouter login)",
             named(&relogin),
             of(&relogin, "needs", "need")
         ));
     }
     if !refused.is_empty() {
         blockers.push(format!(
-            "{} {} refused by upstream (see: teamclaude status)",
+            "{} {} refused by upstream (see: teamrouter status)",
             named(&refused),
             of(&refused, "was", "were")
         ));
     }
     if !unreachable.is_empty() {
         blockers.push(format!(
-            "{} cannot reach {} routing proxy (see: teamclaude routing <name>)",
+            "{} cannot reach {} routing proxy (see: teamrouter routing <name>)",
             named(&unreachable),
             of(&unreachable, "its", "their")
         ));
@@ -171,7 +171,7 @@ fn fixed_by_re_login(account: &Account) -> bool {
 
 fn re_login_advice(account: &Account) -> String {
     let remedy = account.error_reason.as_ref().map_or("", |reason| reason.remedy.as_str());
-    format!("Re-add it with: {}", if remedy.is_empty() { "teamclaude login" } else { remedy })
+    format!("Re-add it with: {}", if remedy.is_empty() { "teamrouter login" } else { remedy })
 }
 
 /// One account upstream refused a request on.
@@ -202,7 +202,7 @@ pub fn refusal_message(refusals: &[Refusal]) -> String {
             format!("the token of \"{name}\" could not be renewed: {}{advice}", failure.reason)
         } else {
             format!(
-                "upstream refused the credential for account \"{name}\" ({status}). Check the account, then re-add it with: teamclaude login"
+                "upstream refused the credential for account \"{name}\" ({status}). Check the account, then re-add it with: teamrouter login"
             )
         };
         // Two accounts of one name with the same story are told once.

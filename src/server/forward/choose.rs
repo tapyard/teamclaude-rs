@@ -114,11 +114,11 @@ impl Forward<'_> {
         let removed = safe_line(&account.name(), 64);
         match &again {
             Some(next) => console_log!(
-                "[TeamClaude] \"{removed}\" was removed before the hop reached it — failing over once to \"{}\" instead",
+                "[TeamRouter] \"{removed}\" was removed before the hop reached it — failing over once to \"{}\" instead",
                 safe_line(&next.name(), 64)
             ),
             None => console_log!(
-                "[TeamClaude] \"{removed}\" was removed before the hop reached it — no other account can take it now"
+                "[TeamRouter] \"{removed}\" was removed before the hop reached it — no other account can take it now"
             ),
         }
         again
@@ -179,7 +179,7 @@ impl Forward<'_> {
             if all("billing") {
                 ctx.outcome.status = Some(402);
                 ctx.outcome.account = Some("(billing unavailable)".into());
-                let message = "Upstream billing refused every eligible account. Check billing or purchase credits; TeamClaude retries after the billing cooldown.";
+                let message = "Upstream billing refused every eligible account. Check billing or purchase credits; TeamRouter retries after the billing cooldown.";
                 answer(res, 402, None, "billing_error", message);
                 return Step::Done;
             }
@@ -265,7 +265,7 @@ impl Forward<'_> {
             )
         } else if entitlement {
             format!(
-                "No account served this request. Every account this request could use returned OAuth entitlement denial ({OAUTH_ENTITLEMENT_ERROR_CODE}): {quoted}. TeamClaude temporarily removed them from automatic rotation; retry after the cooldown or pin a different eligible account."
+                "No account served this request. Every account this request could use returned OAuth entitlement denial ({OAUTH_ENTITLEMENT_ERROR_CODE}): {quoted}. TeamRouter temporarily removed them from automatic rotation; retry after the cooldown or pin a different eligible account."
             )
         } else {
             refusal_message(&ctx.refusals)
@@ -316,7 +316,7 @@ impl Forward<'_> {
             let wait_ms = (retry_after * 1000.0).min(ctx.hold_budget_ms).min(HOLD_POLL_MS);
             ctx.hold_budget_ms -= wait_ms;
             console_log!(
-                "[TeamClaude] All accounts exhausted — holding connection, retry in {}s ({}s budget left)",
+                "[TeamRouter] All accounts exhausted — holding connection, retry in {}s ({}s budget left)",
                 (wait_ms / 1000.0).ceil(),
                 (ctx.hold_budget_ms / 1000.0).ceil()
             );
@@ -329,7 +329,7 @@ impl Forward<'_> {
         }
         if !ctx.credits_rechecked && !ctx.waited_for_exhausted && retry_after <= INLINE_RETRY_AFTER_MAX_SECONDS {
             ctx.waited_for_exhausted = true;
-            console_log!("[TeamClaude] All accounts exhausted — waiting {retry_after}s before retry");
+            console_log!("[TeamRouter] All accounts exhausted — waiting {retry_after}s before retry");
             self.wait_for_retry(ctx, retry_after * 1000.0).await;
             if res.client_gone() {
                 return ctx.client_left();

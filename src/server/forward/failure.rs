@@ -25,10 +25,10 @@ impl Forward<'_> {
         let client_left = err.is(CLIENT_GONE);
         let overloaded = err.is(UPSTREAM_OVERLOADED);
         if client_left {
-            console_log!("[TeamClaude] Client disconnected while waiting on \"{name}\" — upstream request cancelled");
+            console_log!("[TeamRouter] Client disconnected while waiting on \"{name}\" — upstream request cancelled");
         } else if overloaded {
             console_error!(
-                "[TeamClaude] Upstream admission queue full ({}) — 503 to the client, no account rotation",
+                "[TeamRouter] Upstream admission queue full ({}) — 503 to the client, no account rotation",
                 describe_connect_error(err)
             );
         } else if is_routing_failure(err) {
@@ -40,13 +40,13 @@ impl Forward<'_> {
             let proxy = account.with(|a| a.routing.as_ref().map(describe_routing));
             // The message itself: its cause is a bare socket error that does not mention a proxy.
             console_error!(
-                "[TeamClaude] Routing proxy failed for account \"{}\" ({}): {}{hold}",
+                "[TeamRouter] Routing proxy failed for account \"{}\" ({}): {}{hold}",
                 attempt.shown(),
                 proxy.filter(|p| !p.is_empty()).unwrap_or_else(|| "routing".into()),
                 safe_line(&err.message, 300)
             );
         } else {
-            console_error!("[TeamClaude] Upstream error (account \"{name}\"): {}", describe_connect_error(err));
+            console_error!("[TeamRouter] Upstream error (account \"{name}\"): {}", describe_connect_error(err));
         }
         if let Some(log) = attempt.log.open() {
             log.write(&format!("\n\n=== ERROR ===\n{}", err.stack()));

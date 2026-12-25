@@ -12,7 +12,7 @@ fn shipped(path: &str) -> String {
     std::fs::read_to_string(format!("{ROOT}/{path}")).unwrap_or_else(|err| panic!("{path}: {err}"))
 }
 
-/// The words after `teamclaude ` in code: lines of fenced blocks, and inline code spans.
+/// The words after `teamrouter ` in code: lines of fenced blocks, and inline code spans.
 fn commands_named(text: &str) -> BTreeSet<String> {
     let mut fenced = false;
     let mut code = Vec::new();
@@ -28,7 +28,7 @@ fn commands_named(text: &str) -> BTreeSet<String> {
     let word =
         |rest: &str| rest.split(|c: char| !(c.is_ascii_alphabetic() || c == '-')).next().unwrap_or("").to_string();
     code.iter()
-        .filter_map(|span| span.strip_prefix("teamclaude "))
+        .filter_map(|span| span.strip_prefix("teamrouter "))
         .map(word)
         .filter(|command| command.starts_with(|c: char| c.is_ascii_alphabetic()))
         .collect()
@@ -56,20 +56,36 @@ fn every_command_the_documentation_and_the_skill_name_exists() {
     assert!(named.len() > 20, "{named:?}");
     let dispatcher = shipped("src/cli/mod.rs");
     for command in named {
-        // The dashboard is named where the documentation says there is no such command; "teamclaude offline" is
+        // The dashboard is named where the documentation says there is no such command; "teamrouter offline" is
         // what the status line prints.
         let not_a_command = ["dashboard", "offline"].contains(&command.as_str());
-        assert!(not_a_command || dispatcher.contains(&format!("\"{command}\"")), "teamclaude {command}");
+        assert!(not_a_command || dispatcher.contains(&format!("\"{command}\"")), "teamrouter {command}");
     }
 }
 
 #[test]
 fn the_example_config_reads_and_the_licence_keeps_the_original_author() {
-    let example: Value = teamclaude::js::parse(&shipped("config.example.json")).expect("valid JSON");
+    let example: Value = teamrouter::js::parse(&shipped("config.example.json")).expect("valid JSON");
     assert_eq!(example["proxy"]["port"], 3456);
     assert!(example["accounts"].as_array().is_some_and(|accounts| !accounts.is_empty()));
     let licence = shipped("LICENSE");
     assert!(licence.starts_with("MIT License") && licence.contains("Karpel"), "{licence}");
+}
+
+/// The last package under the old name is made of the same sources. A program that asked cargo for its name would tell its clients
+/// another one there than the prebuilt program of the same version does.
+#[test]
+fn the_program_does_not_call_itself_after_its_package() {
+    fn files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let entries = std::fs::read_dir(dir).unwrap().map(|entry| entry.unwrap().path());
+        entries.flat_map(|path| if path.is_dir() { files(&path) } else { vec![path] }).collect()
+    }
+    let sources = files(format!("{ROOT}/src").as_ref());
+    assert!(sources.len() > 200, "{}", sources.len());
+    for file in sources {
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("env!(\"CARGO_PKG_NAME\")"), "{}", file.display());
+    }
 }
 
 /// Every relative link of the documentation leads to a file of the repository.

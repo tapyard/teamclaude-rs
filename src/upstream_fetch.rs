@@ -31,7 +31,7 @@ pub const DEFAULT_UPSTREAM_MAX_QUEUE: usize = DEFAULT_MAX_QUEUE;
 pub const DEFAULT_UPSTREAM_QUEUE_TIMEOUT_MS: f64 = DEFAULT_QUEUE_TIMEOUT_MS;
 
 /// How long to wait for a response head before the connection counts as dead. Only for the head: a body may
-/// stream for minutes. Order of precedence: the call's own, `TEAMCLAUDE_UPSTREAM_HEADERS_TIMEOUT_MS`, the
+/// stream for minutes. Order of precedence: the call's own, `TEAMROUTER_UPSTREAM_HEADERS_TIMEOUT_MS`, the
 /// caller's default (a provider may know its own to be slower), this.
 pub const DEFAULT_HEADERS_TIMEOUT_MS: f64 = 120_000.0;
 
@@ -293,7 +293,7 @@ fn fetch_options(options: UpstreamOptions, redirect: Redirect) -> FetchOptions {
     }
 }
 
-/// The escape hatch `TEAMCLAUDE_UPSTREAM_GLOBAL_FETCH=1`: the control plane's client with the head deadline.
+/// The escape hatch `TEAMROUTER_UPSTREAM_GLOBAL_FETCH=1`: the control plane's client with the head deadline.
 async fn global_fetch(url: &str, options: UpstreamOptions, timeout_ms: f64) -> Result<FetchResponse> {
     let redirect = options.redirect.unwrap_or_default();
     match clock::with_timeout(timeout_ms, fetch::fetch(url, fetch_options(options, redirect))).await {

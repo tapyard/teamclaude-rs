@@ -1,4 +1,4 @@
-//! The MITM chain `teamclaude env` hands a client is the one the running proxy presents.
+//! The MITM chain `teamrouter env` hands a client is the one the running proxy presents.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -7,7 +7,7 @@ mod support;
 use serde_json::{Value, json};
 use support::spawn::{Finished, command};
 use support::{SpawnOptions, TempDir, closed_port, send, spawn_server, within};
-use teamclaude::transport::tls::{TlsOptions, connect};
+use teamrouter::transport::tls::{TlsOptions, connect};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -73,11 +73,11 @@ async fn env_keeps_the_ca_the_running_proxy_presents_when_the_host_list_grows() 
     let answer = fetch_test_host(server.port, &ca).await;
     assert!(answer.contains("mitm-proxy-ok"), "{answer}");
 
-    // `teamclaude login --codex` writes the account and reloads the server.
-    let mut config: Value = teamclaude::js::parse(&server.dir.read("config.json")).expect("the config");
+    // `teamrouter login --codex` writes the account and reloads the server.
+    let mut config: Value = teamrouter::js::parse(&server.dir.read("config.json")).expect("the config");
     config["accounts"] = json!([config["accounts"][0].clone(), codex]);
-    server.dir.write("config.json", teamclaude::js::stringify(&config));
-    let reload = send(server.port, "POST", "/teamclaude/reload", &[], b"").await.expect("an answer");
+    server.dir.write("config.json", teamrouter::js::stringify(&config));
+    let reload = send(server.port, "POST", "/teamrouter/reload", &[], b"").await.expect("an answer");
     assert_eq!(reload.status, 200, "{}", reload.text());
 
     let (second, ca_path) = run_env(&server.dir).await;

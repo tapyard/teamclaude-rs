@@ -1,4 +1,4 @@
-//! `teamclaude env` and `teamclaude run` as the program runs them. `run` launches a stand-in `claude` on `PATH`.
+//! `teamrouter env` and `teamrouter run` as the program runs them. `run` launches a stand-in `claude` on `PATH`.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -36,7 +36,7 @@ async fn invoke(dir: &TempDir, args: &[&str], env: &[(&str, &str)]) -> Finished 
 
 async fn run_env(args: &[&str], extra: Value, env: &[(&str, &str)]) -> Finished {
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(3456, extra)));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(3456, extra)));
     let mut all = vec!["env"];
     all.extend_from_slice(args);
     invoke(&dir, &all, env).await
@@ -88,7 +88,7 @@ async fn mitm_overrides_a_base_url_default_and_the_hint_names_the_flag() {
     let result = run_env(&["--mitm"], json!({"defaultClientMode": "base-url"}), &[]).await;
     assert_eq!(result.status.code(), Some(0), "{}", result.stderr);
     assert!(has_line(&result.stdout, "export HTTPS_PROXY=http://127.0.0.1:3456"), "{}", result.stdout);
-    assert!(result.stderr.contains("teamclaude env --mitm"), "{}", result.stderr);
+    assert!(result.stderr.contains("teamrouter env --mitm"), "{}", result.stderr);
 }
 
 // js: cli-env.test.js:78
@@ -145,7 +145,7 @@ async fn proxy_stand_in() -> (TcpListener, u16) {
 async fn run_passes_the_arguments_and_the_proxy_environment_and_the_exit_code() {
     let (_listener, port) = proxy_stand_in().await;
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(port, json!({"holdSeconds": 900}))));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(port, json!({"holdSeconds": 900}))));
     let path = stand_in(&dir, "exit 7");
     let env = [("PATH", path.as_str()), ("NO_PROXY", "corp.example"), ("ANTHROPIC_API_KEY", "x")];
     let result = invoke(&dir, &["run", "--auto-fallback", "-p", "hi"], &env).await;
@@ -164,7 +164,7 @@ async fn run_passes_the_arguments_and_the_proxy_environment_and_the_exit_code() 
 async fn run_in_base_url_mode_pins_and_keeps_the_pin_from_the_child() {
     let (_listener, port) = proxy_stand_in().await;
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(port, json!({}))));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(port, json!({}))));
     let path = stand_in(&dir, "exit 0");
     let env = [("PATH", path.as_str()), ("TC_ACCT", "a b")];
     let result = invoke(&dir, &["run", "--no-mitm", "--", "--mitm"], &env).await;
@@ -173,14 +173,14 @@ async fn run_in_base_url_mode_pins_and_keeps_the_pin_from_the_child() {
     let base = format!("env ANTHROPIC_BASE_URL=http://localhost:{port}/tc-acct/a%20b");
     assert!(has_line(&result.stdout, &base), "{}", result.stdout);
     assert!(!result.stdout.contains("env TC_ACCT"), "{}", result.stdout);
-    assert!(result.stderr.contains("[TeamClaude] Pinned to account \"a b\" (TC_ACCT)"), "{}", result.stderr);
+    assert!(result.stderr.contains("[TeamRouter] Pinned to account \"a b\" (TC_ACCT)"), "{}", result.stderr);
 }
 
 #[tokio::test(flavor = "local")]
 async fn run_refuses_a_pin_to_a_cordoned_account_in_any_spelling() {
     let accounts = json!({"accounts": [{"name": "work", "type": "apikey", "apiKey": "k", "cordoned": true}]});
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(1, accounts)));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(1, accounts)));
     for pin in ["work", "WORK"] {
         let result = invoke(&dir, &["run"], &[("TC_ACCT", pin)]).await;
         assert_eq!(result.status.code(), Some(1));
@@ -192,13 +192,13 @@ async fn run_refuses_a_pin_to_a_cordoned_account_in_any_spelling() {
 async fn run_without_a_proxy_refuses_unless_told_to_launch_directly() {
     let dir = TempDir::new();
     let port = closed_port().await;
-    dir.write("config.json", teamclaude::js::stringify(&config_with(port, json!({}))));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(port, json!({}))));
     let path = stand_in(&dir, "kill -TERM $$");
     let env = [("PATH", path.as_str())];
     let result = invoke(&dir, &["run"], &env).await;
     assert_eq!(result.status.code(), Some(1));
     assert_eq!(result.stdout, "");
-    assert!(result.stderr.contains(&format!("[TeamClaude] Proxy not running on port {port}.")), "{}", result.stderr);
+    assert!(result.stderr.contains(&format!("[TeamRouter] Proxy not running on port {port}.")), "{}", result.stderr);
 
     // A child ended by a signal gives no status: exit 1.
     let result = invoke(&dir, &["run", "--auto-fallback"], &env).await;
@@ -210,17 +210,17 @@ async fn run_without_a_proxy_refuses_unless_told_to_launch_directly() {
 #[tokio::test(flavor = "local")]
 async fn run_names_claude_codes_own_login_when_it_fails_at_once() {
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(closed_port().await, json!({}))));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(closed_port().await, json!({}))));
     let path = stand_in(&dir, "exit 1");
     let result = invoke(&dir, &["run", "--auto-fallback"], &[("PATH", path.as_str())]).await;
     assert_eq!(result.status.code(), Some(1));
-    assert!(result.stderr.contains("[TeamClaude] Claude Code has no login of its own"), "{}", result.stderr);
+    assert!(result.stderr.contains("[TeamRouter] Claude Code has no login of its own"), "{}", result.stderr);
 }
 
 #[tokio::test(flavor = "local")]
 async fn run_says_when_claude_is_not_installed() {
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(closed_port().await, json!({}))));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(closed_port().await, json!({}))));
     let empty = dir.join("nothing").display().to_string();
     let result = invoke(&dir, &["run", "--auto-fallback"], &[("PATH", empty.as_str())]).await;
     assert_eq!(result.status.code(), Some(1));
@@ -230,7 +230,7 @@ async fn run_says_when_claude_is_not_installed() {
 #[tokio::test(flavor = "local")]
 async fn run_says_nothing_about_the_login_when_the_client_brings_a_credential() {
     let dir = TempDir::new();
-    dir.write("config.json", teamclaude::js::stringify(&config_with(closed_port().await, json!({}))));
+    dir.write("config.json", teamrouter::js::stringify(&config_with(closed_port().await, json!({}))));
     let path = stand_in(&dir, "exit 1");
     for name in ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] {
         let env = [("PATH", path.as_str()), (name, "given")];

@@ -12,10 +12,11 @@ use crate::cli_client::NotifyOptions;
 use crate::clock::with_timeout;
 use crate::config::{atomic_config_update, load_config_ensuring_ids, load_or_create_config};
 use crate::config_ops::CONFIG_OP_ERROR;
+use crate::control_client::control_fetch;
 use crate::credential_sync::{CredentialSync, SyncOptions};
 use crate::error::{Error, Result};
 use crate::identity::match_accounts;
-use crate::transport::fetch::{FetchOptions, fetch};
+use crate::transport::fetch::FetchOptions;
 use crate::transport::tls::TlsOptions;
 use crate::upstream_proxy::{is_self_proxy, local_listener};
 use crate::{console_error, console_log, js};
@@ -123,14 +124,14 @@ pub async fn notify_running_server(config: &Value, options: NotifyOptions) -> Re
     if !js::truthy(&proxy["port"]) {
         return Ok(());
     }
-    let url = format!("http://localhost:{}/teamclaude/reload", js::string_of(&proxy["port"]));
+    let base = format!("http://localhost:{}", js::string_of(&proxy["port"]));
     let request = FetchOptions {
         method: "POST".into(),
         headers: [("x-api-key", options.api_key.as_str())].into(),
         ..FetchOptions::default()
     };
     let exchange = async {
-        let res = fetch(&url, request).await?;
+        let res = control_fetch(&base, "/reload", request).await?;
         let (ok, status) = (res.ok(), res.status);
         Ok((ok, status, res.json().await.unwrap_or_default()))
     };

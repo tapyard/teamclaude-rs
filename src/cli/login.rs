@@ -39,8 +39,8 @@ use crate::{console_error, console_log};
 const APIKEY_DEFAULT_PRIORITY: i64 = 100;
 
 const OTHER_WAYS: [&str; 2] = [
-    "  teamclaude import        Import from existing Claude Code credentials",
-    "  teamclaude login --api   Add an API key instead",
+    "  teamrouter import        Import from existing Claude Code credentials",
+    "  teamrouter login --api   Add an API key instead",
 ];
 
 /// What an upsert did.
@@ -261,7 +261,7 @@ pub async fn login_command(args: &Args) -> Result<i32> {
                 "--long-lived needs --name: its token serves inference only, so the account cannot be named from its profile."
             );
             console_error!(
-                "Usage: teamclaude login --long-lived --name <name>   (an existing account's name renews it, unless the token was signed in as another account)"
+                "Usage: teamrouter login --long-lived --name <name>   (an existing account's name renews it, unless the token was signed in as another account)"
             );
             return Ok(1);
         }
@@ -302,7 +302,7 @@ async fn question(prompt: &str, input: PasteInput) -> Option<String> {
     Lines::new(input.reader).next().await
 }
 
-/// `teamclaude login --codex`: a Codex id_token already names the account, so there is no profile to fetch.
+/// `teamrouter login --codex`: a Codex id_token already names the account, so there is no profile to fetch.
 async fn login_codex_command(args: &Args, input: PasteInput) -> Result<()> {
     let loaded = load_or_create_config().await?;
     let (routing, store) = login_routing(args, &loaded)?;
@@ -446,7 +446,7 @@ pub(super) async fn upsert_codex_account(
     Ok(outcome)
 }
 
-/// `teamclaude login --api`.
+/// `teamrouter login --api`.
 async fn login_api_command(args: &Args, input: PasteInput) -> Result<()> {
     let loaded = load_or_create_config().await?;
     let mut name = args.value_of("--name").map(str::to_string);
@@ -490,7 +490,7 @@ async fn login_api_command(args: &Args, input: PasteInput) -> Result<()> {
     console_log!("Added API key account \"{name}\" at priority {}{routed}", js::to_string(priority));
     if priority == APIKEY_DEFAULT_PRIORITY as f64 {
         console_log!(
-            "A last resort: the key serves only while every account ahead of it is spent, and rotation leaves it as soon as one of them has quota again. `teamclaude priority {name} 0` rotates it like the others."
+            "A last resort: the key serves only while every account ahead of it is spent, and rotation leaves it as soon as one of them has quota again. `teamrouter priority {name} 0` rotates it like the others."
         );
     }
     console_log!("Saved to {}", get_config_path().display());
@@ -498,7 +498,7 @@ async fn login_api_command(args: &Args, input: PasteInput) -> Result<()> {
     Ok(())
 }
 
-/// `teamclaude login`, `--token`, `--oauth` and `--long-lived`.
+/// `teamrouter login`, `--token`, `--oauth` and `--long-lived`.
 async fn login_oauth_command(args: &Args, paste_only: bool, long_lived: bool, input: PasteInput) -> Result<()> {
     let loaded = load_or_create_config().await?;
     refuse_api_key_name(args, &loaded)?;
@@ -527,7 +527,7 @@ async fn login_oauth_command(args: &Args, paste_only: bool, long_lived: bool, in
             console_error!("");
             console_error!("Alternatives:");
             if long_lived {
-                console_error!("  teamclaude login --token An ordinary login, refreshed as it expires");
+                console_error!("  teamrouter login --token An ordinary login, refreshed as it expires");
             }
             for line in OTHER_WAYS {
                 console_error!("{line}");
@@ -610,7 +610,7 @@ pub(super) async fn upsert_oauth_account(
         let why = format!("Could not identify OAuth account — {}", why_no_profile());
         // --name is the way past a profile that could not be read, not past a token the upstream refused.
         let advice = if is_token_rejection(&profile) {
-            "The upstream rejected this token and it could not be refreshed. Run `teamclaude login` to get a fresh one."
+            "The upstream rejected this token and it could not be refreshed. Run `teamrouter login` to get a fresh one."
         } else {
             "Retry with valid credentials, or pass --name to add the account without profile detection."
         };
@@ -751,7 +751,7 @@ pub(super) async fn upsert_oauth_account(
     if namesake {
         let given = sanitize_text(name.as_deref().unwrap_or_default());
         console_log!(
-            "\"{given}\" was left as it is: this token is for the account \"{}\" already holds. If \"{given}\" was an earlier long-lived login of the same account, remove it with: teamclaude remove {}",
+            "\"{given}\" was left as it is: this token is for the account \"{}\" already holds. If \"{given}\" was an earlier long-lived login of the same account, remove it with: teamrouter remove {}",
             sanitize_text(&outcome.name),
             js::json::quote(&given)
         );

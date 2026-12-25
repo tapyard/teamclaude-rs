@@ -1,11 +1,11 @@
-//! `teamclaude`, also run as `teamrouter`.
+//! `teamrouter`, called `teamclaude` before 0.2.0; the file works under any name.
 
 use std::time::Duration;
 
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
-use teamclaude::cli::{Args, main as cli_main};
-use teamclaude::transport::net::LOOKUPS_AT_ONCE;
-use teamclaude::{config, exit};
+use teamrouter::cli::{Args, main as cli_main};
+use teamrouter::transport::net::LOOKUPS_AT_ONCE;
+use teamrouter::{config, exit};
 
 /// Threads for blocking work (name resolution, request logs, key generation). Few, and short-lived: each costs memory,
 /// and the server has one core. Lookups get half of them; what saves the config and the state has threads of its own.

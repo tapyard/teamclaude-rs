@@ -88,7 +88,7 @@ fn modes_and_switches_as_written_in_a_config() {
     assert_eq!(
         printed.lines(),
         [
-            "[TeamClaude] distributeSessions: unrecognised value \"adaptve\", distributing evenly (valid: true, false, \"adaptive\", \"load\")"
+            "[TeamRouter] distributeSessions: unrecognised value \"adaptve\", distributing evenly (valid: true, false, \"adaptive\", \"load\")"
         ]
     );
     let m = with(ManagerOptions { distribute_sessions: json!("load"), ..Default::default() });
@@ -118,7 +118,7 @@ fn modes_and_switches_as_written_in_a_config() {
     assert_eq!(
         printed.lines()[said..],
         [
-            "[TeamClaude] advisorEligibility: unrecognised value \"perfer\", using \"strict\" (valid: \"strict\", \"prefer\")"
+            "[TeamRouter] advisorEligibility: unrecognised value \"perfer\", using \"strict\" (valid: \"strict\", \"prefer\")"
         ]
     );
 }

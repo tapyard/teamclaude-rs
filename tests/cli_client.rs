@@ -1,4 +1,4 @@
-//! `teamclaude client` as the program runs it: the reload of a running server and concurrent writers.
+//! `teamrouter client` as the program runs it: the reload of a running server and concurrent writers.
 //! The rest of `cli-client.test.js` is in `src/cli_client/tests.rs`.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "a failure here is a failed test")]
@@ -20,11 +20,11 @@ fn write_config(dir: &TempDir, port: u16, api_key: Option<&str>, client_keys: Va
         "upstreamProxy": false,
         "accounts": [],
     });
-    dir.write("config.json", teamclaude::js::stringify(&config));
+    dir.write("config.json", teamrouter::js::stringify(&config));
 }
 
 fn proxy_of(dir: &TempDir) -> Value {
-    teamclaude::js::parse(&dir.read("config.json")).expect("a config of valid JSON")["proxy"].clone()
+    teamrouter::js::parse(&dir.read("config.json")).expect("a config of valid JSON")["proxy"].clone()
 }
 
 async fn client(dir: &TempDir, args: &[&str]) -> Finished {
@@ -90,7 +90,7 @@ async fn client_list_reads_status_keylessly_when_no_full_scope_credential_exists
     let res = client(&server.dir, &["list", "--json"]).await;
     server.stop().await;
     assert_eq!(code(&res), Some(0), "{}", res.stderr);
-    let rows = teamclaude::js::parse(&res.stdout).expect("JSON");
+    let rows = teamrouter::js::parse(&res.stdout).expect("JSON");
     assert_eq!(rows[0]["weeklyUsd"], 5);
     assert_eq!(rows[0]["spentUsd"], 0, "a keyless loopback status read answered");
     assert!(rows[0]["lastUsed"].is_null(), "reachable but never used");
@@ -111,7 +111,7 @@ async fn client_rotate_replaces_the_key_keeps_every_other_field_and_reloads_a_ru
         let port = server.port;
         async move {
             let headers = [("x-api-key", key.as_str()), ("x-forwarded-for", "203.0.113.7")];
-            send(port, "GET", "/teamclaude/status", &headers, b"").await.expect("an answer").status
+            send(port, "GET", "/teamrouter/status", &headers, b"").await.expect("an answer").status
         }
     };
     assert_eq!(remote(&old_key).await, 200);
@@ -125,7 +125,7 @@ async fn client_rotate_replaces_the_key_keeps_every_other_field_and_reloads_a_ru
         (&json!("agent"), &json!(new_key), &json!("full"), &json!("ops"), &before["createdAt"])
     );
     let rotated_at = after["rotatedAt"].as_str().unwrap_or_default();
-    assert!(!teamclaude::js::date::parse(rotated_at).is_nan(), "{after}");
+    assert!(!teamrouter::js::date::parse(rotated_at).is_nan(), "{after}");
     assert_ne!(new_key, old_key);
     assert!(rotated.stdout.contains("Reloaded running server"), "{}", rotated.stdout);
     assert_eq!(remote(&old_key).await, 401);

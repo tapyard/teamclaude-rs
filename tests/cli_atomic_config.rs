@@ -16,7 +16,7 @@ fn base_config(port: u16) -> Value {
             "id": format!("{letter}-id"), "name": format!("{letter}@example.com"), "type": "oauth",
             "accountUuid": format!("u{letter}"), "orgUuid": format!("o{letter}"),
             "accessToken": format!("{letter}-at-old"), "refreshToken": format!("{letter}-rt-old"),
-            "expiresAt": teamclaude::clock::now_ms() + 3_600_000.0,
+            "expiresAt": teamrouter::clock::now_ms() + 3_600_000.0,
         })
     };
     json!({
@@ -53,7 +53,7 @@ async fn stage(server_edit: impl Fn(&mut Value), disk_edit: impl Fn(&mut Value))
     write_config(&dir, &disk);
     let mut rotated = rotated_config(port);
     server_edit(&mut rotated);
-    (dir, teamclaude::js::stringify(&rotated))
+    (dir, teamrouter::js::stringify(&rotated))
 }
 
 fn saved(dir: &TempDir) -> Value {
@@ -235,7 +235,7 @@ async fn accounts_on_a_file_without_ids_keeps_what_another_writer_saved() {
         config["accounts"].as_array_mut().unwrap().push(json!({
             "id": "c-id", "name": "c@example.com", "type": "oauth", "accountUuid": "uc", "orgUuid": "oc",
             "accessToken": "c-at-rotated", "refreshToken": "c-rt-rotated",
-            "expiresAt": teamclaude::clock::now_ms() + 3_600_000.0,
+            "expiresAt": teamrouter::clock::now_ms() + 3_600_000.0,
         }));
         route_nowhere(nowhere)(config);
     };
@@ -378,6 +378,6 @@ async fn fields_the_program_does_not_know_survive_an_edit_in_their_place() {
     assert_eq!(code(&done), 0, "{}", done.stderr);
     config["accounts"][0]["disabled"] = json!(true);
     // Compared as text: the order of keys is part of what is kept.
-    let written = teamclaude::js::parse(&config_text(&dir)).unwrap();
-    assert_eq!(teamclaude::js::stringify(&written), teamclaude::js::stringify(&config));
+    let written = teamrouter::js::parse(&config_text(&dir)).unwrap();
+    assert_eq!(teamrouter::js::stringify(&written), teamrouter::js::stringify(&config));
 }

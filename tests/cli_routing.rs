@@ -1,4 +1,4 @@
-//! `teamclaude routing`, and `api` through an account's own routing (`cli-routing.test.js`). The port in the config
+//! `teamrouter routing`, and `api` through an account's own routing (`cli-routing.test.js`). The port in the config
 //! has nothing listening, so the reload notification is a no-op.
 #![allow(clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -39,7 +39,7 @@ async fn origin() -> FakeUpstream {
 async fn routing_with_no_account_prints_usage() {
     let finished = run(&dir(one()), &["routing"]).await;
     assert_eq!(code(&finished), 1);
-    assert!(finished.stderr.contains("Usage: teamclaude routing"), "{}", finished.stderr);
+    assert!(finished.stderr.contains("Usage: teamrouter routing"), "{}", finished.stderr);
 }
 
 // js: cli-routing.test.js:68
@@ -122,7 +122,7 @@ async fn api_leaves_by_the_account_routing_and_only_by_it() {
 
     let routed = run(&dir, &["api", &url, "--account", "routed"]).await;
     assert_eq!(code(&routed), 0, "{}", routed.stderr);
-    assert_eq!(teamclaude::js::parse(&routed.stdout).unwrap(), json!({"ok": true}));
+    assert_eq!(teamrouter::js::parse(&routed.stdout).unwrap(), json!({"ok": true}));
     assert_eq!(socks.connects(), [target.as_str()], "the call left through the account's proxy");
     let via = format!("(via socks5://alice:***@127.0.0.1:{})", socks.port);
     assert!(routed.stderr.lines().any(|l| l == via), "{}", routed.stderr);

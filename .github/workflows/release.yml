@@ -56,12 +56,12 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          test "$("target/$TARGET/release/teamclaude" version | head -1)" = "$VERSION"
-          HOME=$(mktemp -d) "target/$TARGET/release/teamclaude" help > /dev/null
+          test "$("target/$TARGET/release/teamrouter" version | head -1)" = "$VERSION"
+          HOME=$(mktemp -d) "target/$TARGET/release/teamrouter" help > /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: program-${{ matrix.arch }}
-          path: target/${{ env.TARGET }}/release/teamclaude
+          path: target/${{ env.TARGET }}/release/teamrouter
           if-no-files-found: error
 
   package:
@@ -85,12 +85,18 @@ jobs:
           rustup default stable
       - name: Archives and their checksums
         run: |
-          chmod +x programs/*/teamclaude
+          chmod +x programs/*/teamrouter
           scripts/release-binaries.sh dist \
-            x86_64-unknown-linux-musl=programs/program-x86_64/teamclaude \
-            aarch64-unknown-linux-musl=programs/program-aarch64/teamclaude
+            x86_64-unknown-linux-musl=programs/program-x86_64/teamrouter \
+            aarch64-unknown-linux-musl=programs/program-aarch64/teamrouter
       - name: The package with these checksums installs by itself
         run: scripts/release-check.sh --allow-dirty
+      - name: So does the last one under the old name, in the version that has it
+        run: |
+          if scripts/release-bridge.sh --applies; then
+            scripts/release-bridge.sh tmp/bridge dist/teamclaude-rs.binaries.json
+            scripts/release-check.sh --allow-dirty --dir tmp/bridge
+          fi
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*.tar.gz
@@ -123,11 +129,12 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release delete "$GITHUB_REF_NAME" --yes; fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "$GITHUB_REF_NAME" --generate-notes dist/*
 
-  # The very first version is published by hand (scripts/release-first.sh): crates.io takes a trusted publisher only for a crate
-  # that exists. The variable is set after that.
+  # The first version under the name teamrouter-rs is published by hand (scripts/release-first.sh), with the last one of
+  # teamclaude-rs: crates.io takes a trusted publisher only for a crate that exists. The variable is set after that. It is not the one
+  # that 0.1.0 used, which came along when the repository was renamed.
   publish:
     needs: [check, github]
-    if: vars.CRATES_IO_TRUSTED == 'true'
+    if: vars.CRATES_IO_TRUSTED_FOR == 'teamrouter-rs'
     runs-on: ubuntu-24.04
     environment: crates-io
     permissions:

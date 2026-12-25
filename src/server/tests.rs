@@ -117,7 +117,7 @@ async fn unknown_control_routes_and_the_dashboard_are_a_local_404() {
     {
         let response = get(port, path, &[KEY]).await;
         assert_eq!(response.status, 404, "{path}");
-        assert_eq!(response.json()["error"], "unknown teamclaude control route (check the path and the method)");
+        assert_eq!(response.json()["error"], "unknown teamrouter control route (check the path and the method)");
     }
     assert!(upstream.requests().is_empty());
 }

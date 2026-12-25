@@ -59,7 +59,7 @@ impl Drop for TempDir {
 /// no proxy variable is set.
 pub struct TempHome {
     pub dir: TempDir,
-    _env: teamclaude::env::Scope,
+    _env: teamrouter::env::Scope,
 }
 
 impl TempHome {
@@ -79,17 +79,17 @@ impl TempHome {
         {
             vars.push((name, None));
         }
-        let env = teamclaude::env::scoped(&vars);
+        let env = teamrouter::env::scoped(&vars);
         Self { dir, _env: env }
     }
 
     /// Write the config file and return its path.
     pub fn write_config(&self, config: &serde_json::Value) -> PathBuf {
-        self.dir.write("config.json", teamclaude::js::stringify(config))
+        self.dir.write("config.json", teamrouter::js::stringify(config))
     }
 
     pub fn read_config(&self) -> serde_json::Value {
-        teamclaude::js::parse(&self.dir.read("config.json")).expect("a config of valid JSON")
+        teamrouter::js::parse(&self.dir.read("config.json")).expect("a config of valid JSON")
     }
 }
 

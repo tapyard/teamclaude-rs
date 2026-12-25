@@ -2,27 +2,27 @@
 //! for. Code that adds to a byte position has to land on a character again; a slice that does not panics.
 
 use serde_json::{Value, json};
-use teamclaude::account_refusal::{account_refusal, anthropic_link, credits_required_refusal};
-use teamclaude::account_routing::{mask_routing_url, parse_routing_url};
-use teamclaude::anthropic_pricing::price_key;
-use teamclaude::classification_path::classification_path;
-use teamclaude::client_usage::sanitize_usage_dimension_value;
-use teamclaude::cliproxy_api::presented_management_key;
-use teamclaude::ends_at::parse_ends_at;
-use teamclaude::identity::{email_of, match_accounts};
-use teamclaude::js;
-use teamclaude::local_ai::parse_api_line;
-use teamclaude::mitm::parse_connect_authority;
-use teamclaude::model::{model_glob_matches, model_label};
-use teamclaude::oauth::{oauth_error_summary, parse_auth_code, parse_retry_after_ms};
-use teamclaude::osc::{clipboard_sequence, hyperlink};
-use teamclaude::safe_text::{safe_line, sanitize_text, shell_word};
-use teamclaude::server::auth::{consume_proxy_key_bearer, is_local_host_header};
-use teamclaude::service::launchd_pid;
-use teamclaude::transport::Headers;
-use teamclaude::tui::{columns, text};
-use teamclaude::upstream_proxy::{bypasses_proxy, parse_proxy_url};
-use teamclaude::warmup_schedule::resolve_warmup_schedule;
+use teamrouter::account_refusal::{account_refusal, anthropic_link, credits_required_refusal};
+use teamrouter::account_routing::{mask_routing_url, parse_routing_url};
+use teamrouter::anthropic_pricing::price_key;
+use teamrouter::classification_path::classification_path;
+use teamrouter::client_usage::sanitize_usage_dimension_value;
+use teamrouter::cliproxy_api::presented_management_key;
+use teamrouter::ends_at::parse_ends_at;
+use teamrouter::identity::{email_of, match_accounts};
+use teamrouter::js;
+use teamrouter::local_ai::parse_api_line;
+use teamrouter::mitm::parse_connect_authority;
+use teamrouter::model::{model_glob_matches, model_label};
+use teamrouter::oauth::{oauth_error_summary, parse_auth_code, parse_retry_after_ms};
+use teamrouter::osc::{clipboard_sequence, hyperlink};
+use teamrouter::safe_text::{safe_line, sanitize_text, shell_word};
+use teamrouter::server::auth::{consume_proxy_key_bearer, is_local_host_header};
+use teamrouter::service::launchd_pid;
+use teamrouter::transport::Headers;
+use teamrouter::tui::{columns, text};
+use teamrouter::upstream_proxy::{bypasses_proxy, parse_proxy_url};
+use teamrouter::warmup_schedule::resolve_warmup_schedule;
 
 /// What the code searches for or steps over, and characters of two, three and four bytes, the line separators and a
 /// combining one among them.

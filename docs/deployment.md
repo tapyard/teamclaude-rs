@@ -1,11 +1,18 @@
 # Git deployment
 
-TeamClaude can run from a persistent Git deployment. Each deployed branch, tag,
+TeamRouter can run from a persistent Git deployment. Each deployed branch, tag,
 or commit becomes an immutable release; the service and the `teamclaude`
 terminal command both run the selected release.
 
-The deployment command is part of the normal `teamclaude` binary. There is no
+The deployment command is part of the normal `teamrouter` binary. There is no
 separate deployment tool.
+
+**On the server the names stay as they were before 0.2.0:** the directory
+`/opt/teamclaude`, the unit `teamclaude.service`, and the command `teamclaude`,
+for new deployments too. They are the interface to the Node version, which has to
+be able to take over a deployment. So below, `teamrouter` is the program you
+bring, and `teamclaude` is the command the deployment puts on the server; both
+are the same program.
 
 A release holds either a prebuilt binary, `bin/teamclaude`, or the source tree
 of the Node version (`src/index.js`). Both the service and the command start
@@ -14,14 +21,14 @@ be taken over, and rolled back to.
 
 ## Quick start
 
-Get a `teamclaude` binary (a [prebuilt one](../README.md#prebuilt-binary), or
+Get a `teamrouter` binary (a [prebuilt one](../README.md#prebuilt-binary), or
 a build of your own), put it on `PATH`, and create a usable account
 configuration:
 
 ```bash
-teamclaude login                 # or: teamclaude import
-TEAMCLAUDE_DEPLOY_BINARY="$(command -v teamclaude)" \
-  teamclaude deploy install https://github.com/tapyard/teamclaude-rs.git --ref main
+teamrouter login                 # or: teamrouter import
+TEAMROUTER_DEPLOY_BINARY="$(command -v teamrouter)" \
+  teamrouter deploy install https://github.com/tapyard/teamrouter-rs.git --ref main
 ```
 
 `deploy install` checks the existing config, Git, the remote URL, and the
@@ -34,16 +41,16 @@ health, and finally hands the `teamclaude` command to the Git deployment.
 
 A server too small to compile gets a prebuilt one. In order:
 
-1. the file named by `TEAMCLAUDE_DEPLOY_BINARY`;
+1. the file named by `TEAMROUTER_DEPLOY_BINARY`;
 2. else `bin/teamclaude` as the ref itself ships it;
-3. else whatever the command in `TEAMCLAUDE_DEPLOY_BUILD` leaves at
+3. else whatever the command in `TEAMROUTER_DEPLOY_BUILD` leaves at
    `bin/teamclaude`. It runs with `sh -c` in the release directory, without
-   `NODE_OPTIONS` or any `TEAMCLAUDE_*`/`TEAMROUTER_*` variable, for at most two
+   `NODE_OPTIONS` or any `TEAMROUTER_*`/`TEAMCLAUDE_*` variable, for at most two
    hours.
 
 A release of the Rust sources that has no binary after that is refused before
 anything is activated. A release of the Node sources needs none, and
-`TEAMCLAUDE_DEPLOY_BINARY` is ignored for it with a warning. Both variables are
+`TEAMROUTER_DEPLOY_BINARY` is ignored for it with a warning. Both variables are
 read by every command that makes a release (`install` and `ref`).
 
 ### A server without access to the repository
@@ -52,24 +59,24 @@ read by every command that makes a release (`install` and `ref`).
 deployment records it as a `file://` URL, which the Node version reads too. The
 repository has to stay there, since every `deploy ref` fetches from it, and to
 belong to root. It needs no binary in it: that comes with
-`TEAMCLAUDE_DEPLOY_BINARY`.
+`TEAMROUTER_DEPLOY_BINARY`.
 
 A Git bundle is one file to copy, but git cannot use one as a lasting remote, so
 make a repository of it:
 
 ```bash
 # where the sources are
-git bundle create teamclaude-rs.bundle main
-scp teamclaude-rs.bundle teamclaude SERVER:/root/
+git bundle create teamrouter-rs.bundle main
+scp teamrouter-rs.bundle teamrouter SERVER:/root/
 
 # on the server
-git clone --mirror /root/teamclaude-rs.bundle /srv/teamclaude-rs.git
-TEAMCLAUDE_DEPLOY_BINARY=/root/teamclaude \
-  /root/teamclaude deploy install /srv/teamclaude-rs.git --ref main
+git clone --mirror /root/teamrouter-rs.bundle /srv/teamrouter-rs.git
+TEAMROUTER_DEPLOY_BINARY=/root/teamrouter \
+  /root/teamrouter deploy install /srv/teamrouter-rs.git --ref main
 
 # an update: a new bundle and a new binary
-git -C /srv/teamclaude-rs.git fetch --prune /root/teamclaude-rs.bundle '+refs/*:refs/*'
-TEAMCLAUDE_DEPLOY_BINARY=/root/teamclaude teamclaude deploy ref main
+git -C /srv/teamrouter-rs.git fetch --prune /root/teamrouter-rs.bundle '+refs/*:refs/*'
+TEAMROUTER_DEPLOY_BINARY=/root/teamrouter teamclaude deploy ref main
 ```
 
 A global npm installation of the Node version, when there is one, is looked up
@@ -120,11 +127,11 @@ A local development branch must be pushed to the deployment repository before
 the server can resolve it.
 
 Every candidate is fetched into the persistent repository and checked out as a
-detached worktree, and gets its binary as described above. TeamClaude checks it
+detached worktree, and gets its binary as described above. TeamRouter checks it
 before changing `current`: a binary release runs `bin/teamclaude version`, a
 Node release runs its full Node test suite. After the atomic switch it restarts
 the service and verifies both the service manager and a live
-`/teamclaude/status` answer from the port and key in the unit's config: HTTP 2xx
+`/teamrouter/status` answer from the port and key in the unit's config: HTTP 2xx
 with the expected status payload. On Linux the payload's `server.pid` must also
 equal a fresh, nonzero systemd `MainPID` that differs from the one recorded
 before the restart; an unreadable identity is reported as an unknown state
@@ -159,7 +166,7 @@ home (`HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`,
 `XDG_CACHE_HOME`, `TMPDIR`) created exclusively under
 `/var/tmp/teamclaude-candidate-<id>` with mode `0700` on Linux. The directory is
 removed after the run, including on failure. `NODE_OPTIONS` and every
-`TEAMCLAUDE_*`/`TEAMROUTER_*` variable are not passed. When a Node candidate
+`TEAMROUTER_*`/`TEAMCLAUDE_*` variable are not passed. When a Node candidate
 contains `test-helpers/isolate-env.js`, it is loaded with `--import`.
 
 On a root Linux host with a running or degraded systemd, the check runs in a
@@ -173,7 +180,7 @@ kill is retried while the scope still exists, and a missing or already collected
 scope counts as stopped. If cleanup cannot be verified, the home is kept and the
 deploy stops before activation. The caps were set for the Node test suite.
 Another host can override them for one deploy with
-`TEAMCLAUDE_DEPLOY_TEST_MEMORY_MAX` / `TEAMCLAUDE_DEPLOY_TEST_SWAP_MAX`; the
+`TEAMROUTER_DEPLOY_TEST_MEMORY_MAX` / `TEAMROUTER_DEPLOY_TEST_SWAP_MAX`; the
 value must be digits with an optional `K`, `M`, or `G` suffix, an invalid value
 or a zero memory cap is ignored with a warning, and zero is still valid for
 swap. Without systemd the same command runs under `choom` and `nice`, or under
@@ -218,7 +225,7 @@ systemd job to its final state before deciding whether to roll back, rather than
 racing the still-pending restart. If the state still cannot be established, the
 deploy fails without rolling back, as described above.
 
-`TimeoutStopSec=75` belongs to the Git deployment's unit only; `teamclaude
+`TimeoutStopSec=75` belongs to the Git deployment's unit only; `teamrouter
 service install` does not write it. Deploying a new release does not rewrite an
 already installed unit, so an existing install needs a drop-in
 (`systemctl edit teamclaude`) or a rerun of `teamclaude deploy install` to pick
@@ -271,21 +278,20 @@ The account config and runtime state remain outside the removable deployment
 root. The normal defaults are:
 
 ```text
-Linux: $HOME/.config/teamclaude.json
-       $HOME/.config/teamclaude.state.json
+Linux: $HOME/.config/teamrouter.json, or an existing teamclaude.json
+       $HOME/.config/teamrouter.state.json, named after the config
 
-macOS: $HOME/.config/teamclaude.json
-       $HOME/.config/teamclaude.state.json
+macOS: the same
 ```
 
-`TEAMCLAUDE_CONFIG` and `XDG_CONFIG_HOME` continue to select custom locations.
+`TEAMROUTER_CONFIG` and `XDG_CONFIG_HOME` continue to select custom locations.
 Installation is refused if the config is inside the deployment root, because
 that root can be removed by uninstall.
 
 The files are the ones the Node version uses, so either version reads what the
 other wrote.
 
-Deploy, rollback, and uninstall never purge the TeamClaude config or state.
+Deploy, rollback, and uninstall never purge the TeamRouter config or state.
 They also do not create, edit, reload, or remove nginx configuration. Retained
 service logs outside the deployment root are preserved. Version 1 intentionally
 has no config-purge option.
@@ -301,7 +307,7 @@ teamclaude deploy uninstall --yes --restore-npm
 teamclaude deploy uninstall --yes --no-restore-npm
 ```
 
-Without flags, TeamClaude asks:
+Without flags, TeamRouter asks:
 
 ```text
 Remove the Git deployment, service, releases, and launcher? [y/N]
@@ -312,7 +318,7 @@ Restore @karpeleslab/teamclaude as a global npm package? [Y/n]
 `--no-restore-npm` answer only the second. A non-interactive invocation must
 provide `--yes` and exactly one npm choice.
 
-When npm restoration is selected, TeamClaude resolves the predicted global
+When npm restoration is selected, TeamRouter resolves the predicted global
 command path, installs and verifies npm before stopping the healthy Git
 service, and only then removes deployment-owned resources. A deployment that
 started from a global npm package restores its exact recorded version. An
@@ -328,7 +334,7 @@ invalid.
 Every destructive step checks owner markers, regular-file identity, safe
 release links, backup hashes, and the exact platform root. An unmarked operator
 launcher or service is preserved or causes a preflight refusal. If teardown
-fails before its commit boundary, TeamClaude restores the Git service and
+fails before its commit boundary, TeamRouter restores the Git service and
 launcher, restarts the unchanged release, and checks its health. If root removal
 fails after npm and the prior service have been restored, uninstall reports
 partial success and lists the remaining path instead of undoing the healthy
@@ -342,11 +348,11 @@ deployment. Config, state, nginx, and retained logs are still preserved.
 
 A deployment made by the Node version, or an existing `/opt/teamclaude`
 repository with `releases`, `current`, `previous` and a system service, can be
-adopted in place. Run once, from a `teamclaude` binary of this program:
+adopted in place. Run once, from a `teamrouter` binary:
 
 ```bash
-TEAMCLAUDE_DEPLOY_BINARY=/path/to/teamclaude \
-  teamclaude deploy install https://github.com/tapyard/teamclaude-rs.git --ref <ref>
+TEAMROUTER_DEPLOY_BINARY=/path/to/teamrouter \
+  teamrouter deploy install https://github.com/tapyard/teamrouter-rs.git --ref <ref>
 ```
 
 That is enough where the Rust sources are a branch of the repository the
@@ -354,8 +360,8 @@ deployment already uses. From another repository, which is the usual case, the
 command needs leave to change the remote:
 
 ```bash
-TEAMCLAUDE_DEPLOY_BINARY=/path/to/teamclaude \
-  teamclaude deploy install https://github.com/tapyard/teamclaude-rs.git --ref main --switch-remote
+TEAMROUTER_DEPLOY_BINARY=/path/to/teamrouter \
+  teamrouter deploy install https://github.com/tapyard/teamrouter-rs.git --ref main --switch-remote
 ```
 
 Without `--switch-remote` it refuses and changes nothing. With it, the branches
@@ -403,7 +409,7 @@ location / {
 }
 ```
 
-Keep TeamClaude on loopback when nginx is the only public entry point. An HTTP
+Keep TeamRouter on loopback when nginx is the only public entry point. An HTTP
 `401 Unauthorized` from the public endpoint can be the expected nginx-auth
 response; use `teamclaude deploy status` and `teamclaude status` locally to
 distinguish proxy authentication from application health.
@@ -509,7 +515,7 @@ A Git deployment never updates itself: `teamclaude update` says so, and the back
 new release instead, by its tag:
 
 ```bash
-TEAMCLAUDE_DEPLOY_BINARY=/path/to/new/teamclaude teamclaude deploy ref v0.2.0
+TEAMROUTER_DEPLOY_BINARY=/path/to/new/teamrouter teamclaude deploy ref v0.2.0
 ```
 
 How the other kinds of installation update is in [usage](usage.md#updating).

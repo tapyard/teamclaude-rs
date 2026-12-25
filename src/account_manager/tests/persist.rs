@@ -118,7 +118,8 @@ fn the_state_is_the_one_the_node_version_writes() {
     m.update_quota(2, &tokens, OPUS, Some(200));
     m.record_token_usage(2, None, OPUS, &json!({"input_tokens": 1_000_000, "output_tokens": 0}));
 
-    let node = js::parse(include_str!("../../../tests/fixtures/quota-state-node.json")).unwrap()["state"].clone();
+    let node = crate::support::renamed(include_str!("../../../tests/fixtures/quota-state-node.json"));
+    let node = js::parse(&node).unwrap()["state"].clone();
     assert_eq!(js::stringify(&m.export_quota_state()), js::stringify(&node));
     let after = manager(entries);
     after.restore_quota_state(&node);

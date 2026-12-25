@@ -105,13 +105,13 @@ async fn a_renewal_that_was_not_made_says_why_and_not_to_sign_in() {
     says(
         &message,
         &["could not be renewed", "this install may not renew this account right now"],
-        &["teamclaude login", "(403)"],
+        &["teamrouter login", "(403)"],
     );
     let limited =
         || Error::new("Token refresh failed (429): {\"error\":{\"type\":\"rate_limit_error\"}}").with_status(429);
     let fleet = Fleet::start(json!([expired()]), failing(limited), |_| unauthorized()).await;
     let (_, message) = fleet.message().await;
-    says(&message, &["could not be renewed", "429"], &["teamclaude login", "(403)"]);
+    says(&message, &["could not be renewed", "429"], &["teamrouter login", "(403)"]);
 }
 
 // js: client-error-cause.test.js:66
@@ -120,7 +120,7 @@ async fn a_refused_credential_keeps_the_advice() {
     let forbidden = |_: &str| Reply::json(403, &json!({"type": "error", "error": {"type": "authentication_error"}}));
     let fleet = Fleet::start(json!([entry("a", "live-a", 8.0)]), failing(stood_down), forbidden).await;
     let (_, message) = fleet.message().await;
-    says(&message, &["refused the credential for account \"a\" (403)", "teamclaude login"], &[]);
+    says(&message, &["refused the credential for account \"a\" (403)", "teamrouter login"], &[]);
 }
 
 const PAGES: [(u16, &str, &str); 2] =
@@ -135,12 +135,12 @@ async fn a_page_in_front_of_the_token_endpoint_is_no_refusal_of_the_token() {
         let shown = format!("({status})");
         let fleet = Fleet::start(json!([expired()]), renew.clone(), |_| unauthorized()).await;
         let (_, message) = fleet.message().await;
-        says(&message, &["could not be renewed", &shown, "Retry shortly"], &["teamclaude login"]);
+        says(&message, &["could not be renewed", &shown, "Retry shortly"], &["teamrouter login"]);
         assert_eq!(status_of(&fleet.pool, 0), AccountStatus::Active);
 
         let fleet = Fleet::start(json!([entry("a", "live-a", 8.0)]), renew, |_| unauthorized()).await;
         let (_, message) = fleet.message().await;
-        says(&message, &["token of \"a\" could not be renewed", &shown], &["teamclaude login"]);
+        says(&message, &["token of \"a\" could not be renewed", &shown], &["teamrouter login"]);
     }
 }
 
@@ -171,7 +171,7 @@ async fn a_refresh_token_that_is_refused_wants_a_sign_in() {
     assert_eq!(account(&fleet.pool, 1).borrow().dead_refresh_token.as_deref(), Some("rt-a"));
     says(
         &message,
-        &["token of \"a\" has expired and could not be renewed", "invalid_grant", "Re-add it with: teamclaude login"],
+        &["token of \"a\" has expired and could not be renewed", "invalid_grant", "Re-add it with: teamrouter login"],
         &[],
     );
 }
@@ -184,7 +184,7 @@ async fn an_account_on_hold_does_not() {
     let (fleet, message) = on_the_last_retry(answer).await;
     let code = account(&fleet.pool, 1).with(|a| a.error_reason.as_ref().map(|r| r.code.clone()));
     assert_eq!(code.as_deref(), Some("account_on_hold"));
-    says(&message, &["token of \"a\" has expired and could not be renewed", "account_on_hold"], &["teamclaude login"]);
+    says(&message, &["token of \"a\" has expired and could not be renewed", "account_on_hold"], &["teamrouter login"]);
 }
 
 fn codex(name: &str, access: &str, hours: f64) -> Value {
@@ -231,7 +231,7 @@ async fn a_codex_account_is_signed_in_to_as_one() {
     let (pool, proxy) = codex_fleet(accounts, refresh, &upstream).await;
     let message = ask_codex(&proxy).await;
     assert_eq!(account(&pool, 1).borrow().dead_refresh_token.as_deref(), Some("rt-a"));
-    let parts = ["token of \"a\" has expired and could not be renewed", "Re-add it with: teamclaude login --codex"];
+    let parts = ["token of \"a\" has expired and could not be renewed", "Re-add it with: teamrouter login --codex"];
     says(&message, &parts, &[]);
 }
 
@@ -256,7 +256,7 @@ async fn also_when_its_renewal_was_refused_while_the_request_was_out() {
         answered.open();
     };
     let (message, ()) = tokio::join!(ask_codex(&proxy), renewal);
-    let parts = ["token of \"a\" could not be renewed", "Re-add it with: teamclaude login --codex"];
+    let parts = ["token of \"a\" could not be renewed", "Re-add it with: teamrouter login --codex"];
     says(&message, &parts, &[]);
 }
 
@@ -287,7 +287,7 @@ async fn a_refusal_of_a_token_the_account_no_longer_holds_wants_no_sign_in() {
     let account = account(&fleet.pool, 0);
     assert_eq!(account.borrow().dead_refresh_token.as_deref(), Some("rt-a"));
     assert_eq!(account.borrow().refresh_token.as_deref(), Some("rt-a2"));
-    says(&message, &["could not be renewed"], &["teamclaude login"]);
+    says(&message, &["could not be renewed"], &["teamrouter login"]);
 }
 
 // js: client-error-cause.test.js:284
@@ -308,7 +308,7 @@ async fn an_account_removed_meanwhile_is_still_named() {
     assert_eq!(fleet.pool.list().iter().map(AccountRef::name).collect::<Vec<_>>(), ["b"]);
     assert_eq!(status, 503, "{message}");
     let parts = ["token of \"a\", \"b\" has expired and could not be renewed", "Retry shortly"];
-    says(&message, &parts, &["teamclaude login"]);
+    says(&message, &parts, &["teamrouter login"]);
 }
 
 // js: client-error-cause.test.js:315

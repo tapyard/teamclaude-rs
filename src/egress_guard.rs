@@ -156,7 +156,7 @@ impl EgressGuard {
             // The server starts with the tunnel up, so the first address is the one to hold for.
             if self.0.options.pin == Some(Pin::Auto) && self.0.auto.borrow().is_none() {
                 *self.0.auto.borrow_mut() = Some(ip.clone());
-                (self.0.options.log)(&format!("[TeamClaude] Egress pinned to {ip}"));
+                (self.0.options.log)(&format!("[TeamRouter] Egress pinned to {ip}"));
             }
         }
         *self.0.in_flight.borrow_mut() = None;
@@ -203,7 +203,7 @@ impl EgressGuard {
         }
         let ip = state.ip.clone().unwrap_or_else(|| "null".into());
         (options.log)(&format!(
-            "[TeamClaude] Egress is {ip}, not the pinned {} — holding requests",
+            "[TeamRouter] Egress is {ip}, not the pinned {} — holding requests",
             state.expected.join(", ")
         ));
         while clock::now_ms() - started < options.hold_ms && !is_aborted() {
@@ -212,7 +212,7 @@ impl EgressGuard {
             if state.ok {
                 let waited = clock::now_ms() - started;
                 (options.log)(&format!(
-                    "[TeamClaude] Egress back on {} after {}s",
+                    "[TeamRouter] Egress back on {} after {}s",
                     state.ip.clone().unwrap_or_else(|| "null".into()),
                     js::to_string(js::round(waited / 1000.0))
                 ));

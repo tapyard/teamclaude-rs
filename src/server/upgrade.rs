@@ -108,7 +108,7 @@ pub async fn relay_upgrade(handshake: Handshake, upstream: &str, sx: Option<&Rc<
     let log = &options.log;
     let Some(target) = upgrade_target(upstream, &request.url) else {
         let shown = js::stringify(&Value::String(safe_line(&request.url, 128)));
-        log(&format!("[TeamClaude] WebSocket upgrade refused: request target {shown} is not a path on the upstream"));
+        log(&format!("[TeamRouter] WebSocket upgrade refused: request target {shown} is not a path on the upstream"));
         return socket.refuse("400 Bad Request").await;
     };
     let tag = options.client.as_deref().map_or_else(String::new, |c| format!("[{}] ", safe_line(c, 64)));
@@ -129,14 +129,14 @@ pub async fn relay_upgrade(handshake: Handshake, upstream: &str, sx: Option<&Rc<
     let answer = match answer {
         Ok(answer) => answer,
         Err(err) => {
-            console_error!("[TeamClaude] Remote Control WebSocket relay error: {}", describe_connect_error(&err));
+            console_error!("[TeamRouter] Remote Control WebSocket relay error: {}", describe_connect_error(&err));
             return;
         }
     };
     let mut headers = answer.headers;
     headers.retain(|name| !(options.strip_overage && is_overage_header(name)));
     let Some(upgrade) = answer.upgrade else {
-        log(&format!("[TeamClaude] {tag}WebSocket {path} refused by upstream ({})", answer.status));
+        log(&format!("[TeamRouter] {tag}WebSocket {path} refused by upstream ({})", answer.status));
         headers.retain(|name| !is_connection_specific(name) && name != "content-length");
         let head = raw_head(answer.status, &answer.status_text, &headers, Some("Connection: close"));
         return socket.end_with(&head).await;
@@ -147,11 +147,11 @@ pub async fn relay_upgrade(handshake: Handshake, upstream: &str, sx: Option<&Rc<
         usage.borrow_mut().record(client, UsageCounters { connections: 1.0, ..UsageCounters::default() });
     }
     let opened = now_ms();
-    log(&format!("[TeamClaude] {tag}WebSocket {path} connected"));
+    log(&format!("[TeamRouter] {tag}WebSocket {path} connected"));
     // Either side hanging up ends both: a half-open socket would stay for ever.
     splice(socket, far, FirstEnd::Close, None).await;
     let seconds = js::to_fixed((now_ms() - opened) / 1000.0, 1);
-    log(&format!("[TeamClaude] {tag}WebSocket {path} closed ({seconds}s)"));
+    log(&format!("[TeamRouter] {tag}WebSocket {path} closed ({seconds}s)"));
 }
 
 #[cfg(test)]

@@ -246,10 +246,10 @@ impl AccountManager {
         let name = best.name();
         if best.borrow().status == AccountStatus::Throttled {
             console_log!(
-                "[TeamClaude] All accounts unavailable — revalidating throttled \"{name}\" with a live request"
+                "[TeamRouter] All accounts unavailable — revalidating throttled \"{name}\" with a live request"
             );
         } else {
-            console_log!("[TeamClaude] All accounts over threshold — probing \"{name}\" to refresh quota");
+            console_log!("[TeamRouter] All accounts over threshold — probing \"{name}\" to refresh quota");
         }
         Some(best)
     }
@@ -480,22 +480,22 @@ impl AccountManager {
         let whom = scope_label(ask.model);
         match (hop_only, preferred, paid) {
             (true, _, true) => {
-                console_log!("[TeamClaude] Failover hop onto \"{name}\" on extra usage (paid overage){whom}");
+                console_log!("[TeamRouter] Failover hop onto \"{name}\" on extra usage (paid overage){whom}");
             }
             (true, _, false) => console_log!(
-                "[TeamClaude] Failover hop onto \"{name}\" — past its switch threshold, but with free quota left{whom}"
+                "[TeamRouter] Failover hop onto \"{name}\" — past its switch threshold, but with free quota left{whom}"
             ),
             (false, true, true) => {
-                console_log!("[TeamClaude] Routing to \"{name}\" on extra usage (paid overage){whom}");
+                console_log!("[TeamRouter] Routing to \"{name}\" on extra usage (paid overage){whom}");
             }
             (false, true, false) => {
-                console_log!("[TeamClaude] Routing to \"{name}\" on included quota past its switch threshold{whom}");
+                console_log!("[TeamRouter] Routing to \"{name}\" on included quota past its switch threshold{whom}");
             }
             (false, false, true) => console_log!(
-                "[TeamClaude] No account has quota left{whom} — routing to \"{name}\" on extra usage (paid overage)"
+                "[TeamRouter] No account has quota left{whom} — routing to \"{name}\" on extra usage (paid overage)"
             ),
             (false, false, false) => console_log!(
-                "[TeamClaude] No account is under its switch threshold{whom} — routing to \"{name}\" on the free quota it has left"
+                "[TeamRouter] No account is under its switch threshold{whom} — routing to \"{name}\" on the free quota it has left"
             ),
         }
         true
@@ -517,10 +517,10 @@ impl AccountManager {
         let Some(headroom) = headroom else { return };
         let whom = scope_label(episode.model.as_deref());
         if episode.paid {
-            console_log!("[TeamClaude] {headroom} — leaving extra usage{whom}");
+            console_log!("[TeamRouter] {headroom} — leaving extra usage{whom}");
         } else {
             console_log!(
-                "[TeamClaude] {headroom} — \"{}\" no longer serves past its switch threshold{whom}",
+                "[TeamRouter] {headroom} — \"{}\" no longer serves past its switch threshold{whom}",
                 safe_line(&account.name(), 64)
             );
         }
@@ -653,7 +653,7 @@ impl AccountManager {
             None => "can no longer serve normally".to_string(),
         };
         console_log!(
-            "[TeamClaude] Switched to account \"{}\" — \"{}\" {why} and only served as the fallback",
+            "[TeamRouter] Switched to account \"{}\" — \"{}\" {why} and only served as the fallback",
             safe_line(&best.name(), 64),
             safe_line(&parked.name(), 64)
         );

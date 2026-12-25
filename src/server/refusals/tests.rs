@@ -185,7 +185,7 @@ fn a_dead_login_is_named_apart_from_a_spent_quota() {
     has(
         &message,
         &[
-            "for claude-fable-5-1: account \"jpeg340\" needs re-login (run: teamclaude login); 1 account is at its quota or rate limit.",
+            "for claude-fable-5-1: account \"jpeg340\" needs re-login (run: teamrouter login); 1 account is at its quota or rate limit.",
         ],
     );
     lacks(&message, &["all 2 accounts", "\"john\""]);
@@ -201,7 +201,7 @@ fn the_wait_is_that_of_the_accounts_worth_waiting_for() {
     let model = Some("claude-opus-5");
     let candidates = candidates(&pool, model, Provider::Anthropic);
     let message = exhausted_message(&candidates, model, retry_wait(&pool, &candidates, model, None).seconds);
-    let end = "needs re-login (run: teamclaude login); 1 account is at its quota or rate limit. Quota resets in 2d 3h. (1 more disabled)";
+    let end = "needs re-login (run: teamrouter login); 1 account is at its quota or rate limit. Quota resets in 2d 3h. (1 more disabled)";
     assert!(message.ends_with(end), "{message}");
 }
 
@@ -219,7 +219,7 @@ fn dead_logins_promise_no_reset() {
     let pool = with_off(&["a", "b"], "c");
     kill(&pool, [0, 1]);
     let message = said(&pool, FABLE, 60.0);
-    let end = "accounts \"a\", \"b\" need re-login (run: teamclaude login), and no other account is eligible for it. (1 more disabled)";
+    let end = "accounts \"a\", \"b\" need re-login (run: teamrouter login), and no other account is eligible for it. (1 more disabled)";
     assert!(message.ends_with(end), "{message}");
     lacks(&message, &["resets in", "Retry shortly", "quota or rate limit"]);
 
@@ -260,7 +260,7 @@ fn a_denied_organization_is_waited_for_and_not_signed_in_to() {
     let model = Some("claude-opus-5");
     assert_eq!(pool.unavailable_reason(&pool.account(1).unwrap(), model, None), Some("entitlement"));
     let message = said(&pool, model, 60.0);
-    lacks(&message, &["re-login", "teamclaude login"]);
+    lacks(&message, &["re-login", "teamrouter login"]);
     assert!(message.ends_with("all 2 accounts are at their quota or rate limit. Quota resets in 60s."), "{message}");
 
     let pool = fleet(&["dead", "denied"]);
@@ -304,7 +304,7 @@ fn plain_records_are_enough_and_a_name_cannot_forge_a_line() {
         list.into_iter().chain([AccountRef::new(off)]).map(|account| Candidate { account, cordoned: false }).collect();
     assert_eq!(
         exhausted_message(&list, Some("m"), 90.0),
-        "No account can serve this request for m: account \"x\" needs re-login (run: teamclaude login); 1 account is at its quota or rate limit. Quota resets in 90s. (1 more disabled)"
+        "No account can serve this request for m: account \"x\" needs re-login (run: teamrouter login); 1 account is at its quota or rate limit. Quota resets in 90s. (1 more disabled)"
     );
 }
 
@@ -314,15 +314,15 @@ fn an_account_whose_proxy_is_down_is_no_spent_quota() {
     let routed = ("routed@example.com", Active, Some(now_ms() + 20_000.0));
     assert_eq!(
         about(&[routed], None, 20.0),
-        "No account can serve this request: account \"routed@example.com\" cannot reach its routing proxy (see: teamclaude routing <name>), and no other account is eligible for it."
+        "No account can serve this request: account \"routed@example.com\" cannot reach its routing proxy (see: teamrouter routing <name>), and no other account is eligible for it."
     );
     assert_eq!(
         about(&[routed, ("full", Active, None)], Some("claude-opus-5"), 300.0),
-        "No account can serve this request for claude-opus-5: account \"routed@example.com\" cannot reach its routing proxy (see: teamclaude routing <name>); 1 account is at its quota or rate limit. Quota resets in 5m."
+        "No account can serve this request for claude-opus-5: account \"routed@example.com\" cannot reach its routing proxy (see: teamrouter routing <name>); 1 account is at its quota or rate limit. Quota resets in 5m."
     );
     assert_eq!(
         about(&[("dead", Dead, None), routed], None, 20.0),
-        "No account can serve this request: account \"dead\" needs re-login (run: teamclaude login); account \"routed@example.com\" cannot reach its routing proxy (see: teamclaude routing <name>), and no other account is eligible for it."
+        "No account can serve this request: account \"dead\" needs re-login (run: teamrouter login); account \"routed@example.com\" cannot reach its routing proxy (see: teamrouter routing <name>), and no other account is eligible for it."
     );
     has(&about(&[("was", Active, Some(now_ms() - 1.0))], None, 60.0), &["at their quota or rate limit"]);
 }
@@ -336,7 +336,7 @@ fn a_refusal_of_a_pool_out_of_service_names_the_cordon() {
     let all = candidates(&cordoned, Some("claude-opus-5"), Provider::Anthropic);
     assert_eq!(
         exhausted_message(&all, Some("claude-opus-5"), 60.0),
-        "No account can serve this request for claude-opus-5: every account eligible for it is cordoned (2), and a cordoned account takes no new conversations (teamclaude uncordon <account> puts one back)."
+        "No account can serve this request for claude-opus-5: every account eligible for it is cordoned (2), and a cordoned account takes no new conversations (teamrouter uncordon <account> puts one back)."
     );
     assert_eq!(exhausted_details(&all, 60.0, None)["error_code"], "no_eligible_account");
     cordoned.set_cordoned(1, false);
@@ -367,5 +367,5 @@ fn a_refused_account_is_named_apart_from_one_that_needs_a_login() {
         });
     }
     let message = said(&pool, None, 0.0);
-    has(&message, &["account \"a\" was refused by upstream (see: teamclaude status)", "account \"b\" needs re-login"]);
+    has(&message, &["account \"a\" was refused by upstream (see: teamrouter status)", "account \"b\" needs re-login"]);
 }

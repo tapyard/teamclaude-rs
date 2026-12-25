@@ -1,4 +1,4 @@
-//! `teamclaude status` as text (`src/status-renderer.js`).
+//! `teamrouter status` as text (`src/status-renderer.js`).
 //!
 //! The input is the answer of `/teamclaude/status`, possibly from an older or a Node server, so every field may be
 //! missing or of another type. The output is the sample's, byte for byte: values are converted as JS converts them.
@@ -284,7 +284,7 @@ pub fn render_status(status: &Value, options: RenderOptions) -> String {
     let adaptive_mode = is_str(get(or_null(get(status, "sessions")), "mode"), "adaptive");
 
     let row = |label: &str, value: String| format!("{} {value}", paint.dim(&pad_end(label, 12, ' ')));
-    lines.push(paint.bold("TeamClaude status"));
+    lines.push(paint.bold("TeamRouter status"));
     lines.push(row(
         if adaptive_mode { "Serving" } else { "Active" },
         format_active(status, current.as_deref(), adaptive_mode, paint),
@@ -1121,7 +1121,7 @@ pub fn subscription_lost_line(account: &Value, paint: Paint, now: f64) -> Option
     Some(format!("{} {} {remedy}", paint.label("Plan"), paint.yellow(&text)))
 }
 
-/// The short name of a threshold's bucket, as `teamclaude threshold <bucket>=<pct>` takes it.
+/// The short name of a threshold's bucket, as `teamrouter threshold <bucket>=<pct>` takes it.
 pub(crate) fn bucket_tag_label(bucket: &str) -> &str {
     match bucket {
         // The account's own bare number or table default is no quota window a reader would recognise.

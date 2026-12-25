@@ -282,7 +282,7 @@ pub struct RefreshOptions {
 
 pub(crate) const REFRESH_TIMEOUT_MS: f64 = 30_000.0;
 
-/// `TEAMCLAUDE_REFRESH_TIMEOUT_MS`.
+/// `TEAMROUTER_REFRESH_TIMEOUT_MS`.
 pub(crate) fn refresh_timeout_ms() -> f64 {
     let set = env_number("REFRESH_TIMEOUT_MS");
     if set.is_nan() || set == 0.0 { REFRESH_TIMEOUT_MS } else { set }
@@ -1230,7 +1230,7 @@ pub async fn start_oauth_login(options: OAuthLoginOptions) -> Result<OAuthLogin>
     Ok(OAuthLogin { url, browser_url, submit, settled, tokens })
 }
 
-/// `teamclaude login` on the machine with the browser: open it and wait for the redirect. On a terminal the code page
+/// `teamrouter login` on the machine with the browser: open it and wait for the redirect. On a terminal the code page
 /// is printed as the way out, and its code can be pasted meanwhile; without one there is nowhere to paste, and the URL
 /// printed is the browser's own.
 pub async fn login_oauth(routing: Option<RoutingProxy>, input: PasteInput) -> Result<Value> {
@@ -1256,7 +1256,7 @@ pub async fn login_oauth(routing: Option<RoutingProxy>, input: PasteInput) -> Re
     flow.tokens.await
 }
 
-/// `teamclaude login --token`, and `teamclaude login` on a remote session: a sign-in without a browser or a listener
+/// `teamrouter login --token`, and `teamrouter login` on a remote session: a sign-in without a browser or a listener
 /// here. The person opens the URL on any device and pastes the code the page shows. There is no timeout: nothing is
 /// held open.
 pub async fn login_oauth_with_pasted_code(

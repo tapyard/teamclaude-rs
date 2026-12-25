@@ -181,7 +181,7 @@ impl AccountManager {
             return true;
         }
         account.update(|a| a.entitlement_denied_until = None);
-        console_log!("[TeamClaude] Account \"{}\" entitlement cooldown expired, marking available", shown(account));
+        console_log!("[TeamRouter] Account \"{}\" entitlement cooldown expired, marking available", shown(account));
         false
     }
 
@@ -262,7 +262,7 @@ impl AccountManager {
             }
         });
         console_log!(
-            "[TeamClaude] Account \"{}\" cooldown for model {key} expired; the next request re-checks it",
+            "[TeamRouter] Account \"{}\" cooldown for model {key} expired; the next request re-checks it",
             shown(account)
         );
         false
@@ -340,7 +340,7 @@ impl AccountManager {
         let Some(entry) = self.family_refusal(account, Some(model)).filter(|r| epoch >= r.epoch) else { return };
         account.update(|a| a.family_refusals.shift_remove(family_key(model)));
         console_log!(
-            "[TeamClaude] Account \"{}\" served {}; it is back in rotation for it",
+            "[TeamRouter] Account \"{}\" served {}; it is back in rotation for it",
             shown(account),
             refused_label(&entry, model)
         );
@@ -368,7 +368,7 @@ impl AccountManager {
             })
         });
         console_log!(
-            "[TeamClaude] Account \"{}\" hold for {} (usage credits required) expired; the next request re-checks it",
+            "[TeamRouter] Account \"{}\" hold for {} (usage credits required) expired; the next request re-checks it",
             shown(account),
             label.unwrap_or_default()
         );
@@ -388,7 +388,7 @@ impl AccountManager {
         });
         if let Some(prior) = left {
             console_log!(
-                "[TeamClaude] Account \"{}\" plan changed from {} to {next}; re-admitting the models it refused",
+                "[TeamRouter] Account \"{}\" plan changed from {} to {next}; re-admitting the models it refused",
                 shown(account),
                 safe_line(&prior, 64)
             );
@@ -441,7 +441,7 @@ impl AccountManager {
         }
         account.update(|a| a.routing_failed_until = None);
         console_log!(
-            "[TeamClaude] Account \"{}\" routing cooldown expired; the next request retries its proxy",
+            "[TeamRouter] Account \"{}\" routing cooldown expired; the next request retries its proxy",
             shown(account)
         );
         false
@@ -458,7 +458,7 @@ impl AccountManager {
         }
         account.update(|a| a.credential_rejected_until = None);
         console_log!(
-            "[TeamClaude] Account \"{}\" 401 cooldown expired; the next request retries its API key",
+            "[TeamRouter] Account \"{}\" 401 cooldown expired; the next request retries its API key",
             shown(account)
         );
         false
@@ -493,7 +493,7 @@ impl AccountManager {
             });
             if live_until.is_none() || was != Some(BillingHold::Credit) {
                 console_error!(
-                    "[TeamClaude] Account \"{name}\": upstream billing refused usage; its credit is spent until the cycle renews. Held until {} (re-enable the account to retry sooner).",
+                    "[TeamRouter] Account \"{name}\": upstream billing refused usage; its credit is spent until the cycle renews. Held until {} (re-enable the account to retry sooner).",
                     iso_string(end)
                 );
             }
@@ -516,7 +516,7 @@ impl AccountManager {
                 format!("{} hour{}", js::round(ms / HOUR_MS), if ms == HOUR_MS { "" } else { "s" })
             };
             console_error!(
-                "[TeamClaude] Account \"{name}\": upstream billing refused usage; check billing or purchase credits. Retrying after {after}."
+                "[TeamRouter] Account \"{name}\": upstream billing refused usage; check billing or purchase credits. Retrying after {after}."
             );
         }
         Some(until)

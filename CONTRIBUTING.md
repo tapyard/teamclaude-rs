@@ -1,11 +1,11 @@
 # Contributing
 
-teamclaude-rs is an unofficial Rust port of [TeamClaude](https://github.com/KarpelesLab/teamclaude). This page says what the
+teamrouter-rs is an unofficial Rust port of [TeamClaude](https://github.com/KarpelesLab/teamclaude). This page says what the
 project is for, since that decides what gets merged, and then how to send a change.
 
 ## What the project is for
 
-TeamClaude serves **one person's work**: someone running many coding-agent sessions at once, across several accounts of their own,
+TeamRouter serves **one person's work**: someone running many coding-agent sessions at once, across several accounts of their own,
 who needs the switch between accounts to happen without them. The "team" is the agents.
 [docs/compliance.md](docs/compliance.md) has the full statement.
 

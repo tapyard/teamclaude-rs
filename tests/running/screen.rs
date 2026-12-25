@@ -93,7 +93,7 @@ async fn the_screen_replays_what_start_up_said_and_gives_the_terminal_back() {
     assert!(!raw.local_modes.contains(rustix::termios::LocalModes::ICANON));
     let before = screen.shown.split(ALTERNATE_SCREEN).next().unwrap().to_string();
     // The title and nothing else: the rest would be painted over.
-    assert_eq!(before, "\x1b[22;2t\x1b]0;teamclaude 1/1 work\x07");
+    assert_eq!(before, "\x1b[22;2t\x1b]0;teamrouter 1/1 work\x07");
     let log = screen.dir.read("activity.log");
     let said: Vec<&str> = log.lines().map(|l| l.get(10..).unwrap()).collect();
     assert!(said[0].starts_with("Deprecated: account \"work\" uses \"models\""), "{log}");
@@ -101,7 +101,7 @@ async fn the_screen_replays_what_start_up_said_and_gives_the_terminal_back() {
     assert_eq!(said[2], format!("Listening on port {} with 1 account(s)", screen.port));
 
     // What a request makes the server say goes to the screen as well.
-    post(screen.port, "/teamclaude/switch", &[], &json!({"account": "work"})).await;
+    post(screen.port, "/teamrouter/switch", &[], &json!({"account": "work"})).await;
     screen.shows("Switched to account \"work\" (manual)").await;
 
     screen.press("q");
@@ -116,7 +116,7 @@ async fn the_screen_replays_what_start_up_said_and_gives_the_terminal_back() {
 #[tokio::test(flavor = "local")]
 async fn a_start_that_fails_says_why_on_the_terminal() {
     let mut screen = Screen::start(json!({"accounts": []})).await;
-    screen.shows("teamclaude login").await;
+    screen.shows("teamrouter login").await;
     assert!(screen.shown.starts_with("No accounts configured."), "{}", screen.shown);
     assert_eq!(within("the server ends", screen.child.wait()).await.unwrap().code(), Some(1));
     assert!(!screen.shown.contains(ALTERNATE_SCREEN));

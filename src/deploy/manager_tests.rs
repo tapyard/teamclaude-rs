@@ -772,7 +772,7 @@ async fn operations_other_than_status_explain_how_to_install_when_metadata_is_ab
         manager.logs(100.0, true).await,
     ] {
         let message = outcome.unwrap_err().message.clone();
-        assert!(message.contains("teamclaude deploy install <git-url>"), "{message}");
+        assert!(message.contains("teamrouter deploy install <git-url>"), "{message}");
     }
     assert!(f.taken().is_empty());
 }
@@ -1526,7 +1526,7 @@ async fn restart_health_accepts_a_fresh_main_pid_matching_the_http_pid() {
 // js: deploy-manager.test.js:1120
 #[tokio::test(flavor = "local")]
 async fn an_unreadable_baseline_main_pid_refuses_before_changing_links() {
-    const REFUSAL: &str = "cannot read the running teamclaude service MainPID";
+    const REFUSAL: &str = "cannot read the running teamrouter service MainPID";
     let mut deploy = fixture();
     deploy.deployed();
     *deploy.service.main_pid_reads.borrow_mut() = vec![MainPid::Unreadable; 3];

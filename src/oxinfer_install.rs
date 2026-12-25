@@ -480,7 +480,7 @@ pub async fn install_oxinfer(version: &str, root: &Path, settings: &FetchSetting
         ArchiveKind::Zip => "archive.zip",
         ArchiveKind::TarGz => "archive.tar.gz",
     });
-    (settings.log)(&format!("[TeamClaude] Local AI: downloading {}", asset.asset_name));
+    (settings.log)(&format!("[TeamRouter] Local AI: downloading {}", asset.asset_name));
     download_verified(&asset, &archive, settings).await?;
     let binary = temporary.join(asset.binary);
     match asset.kind {
@@ -515,7 +515,7 @@ pub async fn install_oxinfer(version: &str, root: &Path, settings: &FetchSetting
     }
     std::fs::rename(&temporary, &final_dir).map_err(|err| Error::fs("rename", &temporary, &err))?;
     drop(guard);
-    (settings.log)(&format!("[TeamClaude] Local AI: installed oxinfer {} (sha256 {})", asset.version, asset.digest));
+    (settings.log)(&format!("[TeamRouter] Local AI: installed oxinfer {} (sha256 {})", asset.version, asset.digest));
     Ok(InstallOutcome {
         installed: Installed {
             binary: final_dir.join(asset.binary),

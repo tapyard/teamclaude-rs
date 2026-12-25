@@ -14,7 +14,7 @@ fn accounts(ids: &[&str]) -> Value {
 }
 
 fn affinity(dir: &TempDir) -> Value {
-    teamclaude::js::parse(&dir.read(STATE)).unwrap()["affinity"].clone()
+    teamrouter::js::parse(&dir.read(STATE)).unwrap()["affinity"].clone()
 }
 
 /// A request of the session `client`; which key served it.
@@ -64,7 +64,7 @@ async fn conversations_keep_their_accounts_over_a_restart_when_asked_to() {
     let mut server = serve_in(dir, config(&["a", "c", "b"]), SpawnOptions::default()).await;
     assert_eq!(turn(&server, "/v1/messages", "alpha", None).await, "synthetic-b");
     let pin = json!({"sessionId": "client", "account": "a"});
-    assert_eq!(post(server.port, "/teamclaude/session-pin", &[KEY], &pin).await.status, 200);
+    assert_eq!(post(server.port, "/teamrouter/session-pin", &[KEY], &pin).await.status, 200);
     assert_eq!(turn(&server, "/v1/messages", "alpha", None).await, "synthetic-a");
     assert_eq!(turn(&server, "/tc-acct/c/v1/messages", "alpha", None).await, "synthetic-c");
 
@@ -76,7 +76,7 @@ async fn conversations_keep_their_accounts_over_a_restart_when_asked_to() {
     let stop = async {
         upstream.received(before + 1).await;
         server.signal("TERM");
-        said(&server, "[TeamClaude] Draining:").await;
+        said(&server, "[TeamRouter] Draining:").await;
         let early = affinity(&server.dir);
         assert!(early["sessions"].as_array().unwrap().iter().all(|s| s["threads"] == json!([])), "{early}");
         gate.open();
@@ -91,10 +91,10 @@ async fn conversations_keep_their_accounts_over_a_restart_when_asked_to() {
 // js: affinity-startup.test.js:99
 #[tokio::test(flavor = "local")]
 async fn without_a_literal_true_the_affinity_is_neither_read_nor_kept() {
-    assert_eq!(teamclaude::config::create_default_config()["persistSessionAffinity"], false);
+    assert_eq!(teamrouter::config::create_default_config()["persistSessionAffinity"], false);
     for flag in [None, Some(json!(false)), Some(json!("true"))] {
         let dir = TempDir::new();
-        let now = teamclaude::clock::now_ms();
+        let now = teamrouter::clock::now_ms();
         let pin = json!({"bucket": "unified7d", "account": {"id": "b", "provider": "anthropic"}, "at": now - 1.0});
         let session = json!({"key": "seed", "sessionId": null, "conversation": null, "lastSeen": now, "pins": [pin], "threads": []});
         let seeded = json!({"quota": {}, "affinity": {"version": 1, "sessions": [session]}});
@@ -106,7 +106,7 @@ async fn without_a_literal_true_the_affinity_is_neither_read_nor_kept() {
         let mut server = serve_in(dir, config, SpawnOptions::default()).await;
         assert_eq!(status(&server).await["sessions"]["known"], 0);
         server.stop().await;
-        assert_eq!(teamclaude::js::parse(&server.dir.read(STATE)).unwrap().get("affinity"), None);
+        assert_eq!(teamrouter::js::parse(&server.dir.read(STATE)).unwrap().get("affinity"), None);
     }
 }
 
@@ -136,7 +136,7 @@ async fn one_request_then_usage(history: Option<bool>) -> (ServerProcess, Value)
     }
     let server = serve(config).await;
     assert_eq!(ask(&server, "m").await.status, 200);
-    let usage = get(server.port, "/teamclaude/usage?window=5h", &[]).await.json();
+    let usage = get(server.port, "/teamrouter/usage?window=5h", &[]).await.json();
     (server, usage)
 }
 

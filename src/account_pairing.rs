@@ -420,7 +420,7 @@ impl TokenPersistence {
         let (reloading, log) = ((self.reload)(), self.log.clone());
         tokio::task::spawn_local(async move {
             if let Err(err) = reloading.await {
-                log(&format!("[TeamClaude] Reload after a superseded refresh failed: {}", err.message));
+                log(&format!("[TeamRouter] Reload after a superseded refresh failed: {}", err.message));
             }
         });
     }
@@ -449,7 +449,7 @@ impl TokenSave {
             self.no_row_reported.borrow_mut().retain(|a| a != account);
             if !apply_refreshed_tokens(row, pending) {
                 (self.log)(&format!(
-                    "[TeamClaude] Refreshed token for \"{}\" not saved: its row in {} now holds a different credential (signed in or imported again?), which is kept",
+                    "[TeamRouter] Refreshed token for \"{}\" not saved: its row in {} now holds a different credential (signed in or imported again?), which is kept",
                     log_name(account),
                     get_config_path().display()
                 ));
@@ -471,7 +471,7 @@ impl TokenSave {
         if first {
             self.no_row_reported.borrow_mut().insert(account);
             (self.log)(&format!(
-                "[TeamClaude] ERROR: the refreshed token of \"{}\" cannot be saved: no row in {} carries its entry id. The account keeps serving on it; a restart loads the old token, which is already retired. Sign it in again (teamclaude login) to give it a row.",
+                "[TeamRouter] ERROR: the refreshed token of \"{}\" cannot be saved: no row in {} carries its entry id. The account keeps serving on it; a restart loads the old token, which is already retired. Sign it in again (teamrouter login) to give it a row.",
                 log_name(account),
                 get_config_path().display()
             ));

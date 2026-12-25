@@ -45,7 +45,7 @@ fn rate_limit_absorb_max_seconds() -> f64 {
 /// follow the request from account to account, and a client left with one backs off for minutes.
 const DEFAULT_HEADERLESS_429_RETRY_DELAY_MS: f64 = 2000.0;
 
-/// `TEAMCLAUDE_HEADERLESS_429_RETRY_DELAY_MS`: 0 switches the retry off; what is no number does not.
+/// `TEAMROUTER_HEADERLESS_429_RETRY_DELAY_MS`: 0 switches the retry off; what is no number does not.
 fn resolve_headerless_429_retry_delay_ms() -> f64 {
     let raw = env_var("HEADERLESS_429_RETRY_DELAY_MS").unwrap_or_default();
     let set = js::parse_number(&raw);
@@ -165,7 +165,7 @@ impl Forward<'_> {
                 drop(body);
                 ctx.server_error_hopped = true;
                 console_log!(
-                    "[TeamClaude] Upstream {status} on \"{}\" — failing over once to \"{}\"",
+                    "[TeamRouter] Upstream {status} on \"{}\" — failing over once to \"{}\"",
                     attempt.name(),
                     alternate.name()
                 );
@@ -249,7 +249,7 @@ impl Forward<'_> {
                 let out = until
                     .map(|until| format!("; out of rotation for {label} until {}", iso_string(until)))
                     .unwrap_or_default();
-                console_log!("[TeamClaude] {status} on \"{}\" — {label} needs usage credits{out}", attempt.shown());
+                console_log!("[TeamRouter] {status} on \"{}\" — {label} needs usage credits{out}", attempt.shown());
                 false
             }
             CreditsRefusal::Request => {
@@ -332,7 +332,7 @@ impl Forward<'_> {
                 ctx.rate_limit_hopped = true;
                 ctx.rate_limit_hop_shared_exit = !routed && alternate.borrow().routing.is_none();
                 console_log!(
-                    "[TeamClaude] Rate-limit 429 on \"{}\" — failing over once to idle account \"{}\"",
+                    "[TeamRouter] Rate-limit 429 on \"{}\" — failing over once to idle account \"{}\"",
                     attempt.name(),
                     alternate.name()
                 );
@@ -350,17 +350,17 @@ impl Forward<'_> {
                     " (sx.org mode \"429\" would retry from a fresh egress IP)"
                 };
                 console_log!(
-                    "[TeamClaude] Second account rate-limited too — the limit looks IP-scoped, not per-account{hint}"
+                    "[TeamRouter] Second account rate-limited too — the limit looks IP-scoped, not per-account{hint}"
                 );
             } else {
                 console_log!(
-                    "[TeamClaude] Second account rate-limited too. They leave through different exits (per-account routing), so this is not one IP-scoped limit"
+                    "[TeamRouter] Second account rate-limited too. They leave through different exits (per-account routing), so this is not one IP-scoped limit"
                 );
             }
         }
 
         if switching_to_sx && attempt.may_retry() {
-            console_log!("[TeamClaude] 429 on \"{}\" — retrying via sx.org (fresh egress IP)", attempt.name());
+            console_log!("[TeamRouter] 429 on \"{}\" — retrying via sx.org (fresh egress IP)", attempt.name());
             return self.unless_gone(ctx, through.spent());
         }
         let said = |refusal: &str| {
@@ -372,7 +372,7 @@ impl Forward<'_> {
             if delay > 0.0 && !ctx.rate_limit_hopped && !ctx.request_scoped_retried && attempt.may_retry() {
                 ctx.request_scoped_retried = true;
                 console_log!(
-                    "[TeamClaude] 429 with no rate-limit headers on \"{}\" — retrying once in {delay}ms{}",
+                    "[TeamRouter] 429 with no rate-limit headers on \"{}\" — retrying once in {delay}ms{}",
                     attempt.name(),
                     said(&refusal)
                 );
@@ -391,14 +391,14 @@ impl Forward<'_> {
         }
         if retry_after <= rate_limit_absorb_max_seconds() && attempt.may_retry() {
             console_log!(
-                "[TeamClaude] Rate-limit 429 on \"{}\" — waiting {retry_after}s, retrying same account (no switch)",
+                "[TeamRouter] Rate-limit 429 on \"{}\" — waiting {retry_after}s, retrying same account (no switch)",
                 attempt.name()
             );
             self.wait_for_retry(ctx, retry_after * 1000.0).await;
             return self.unless_gone(ctx, through.spent());
         }
         console_log!(
-            "[TeamClaude] Rate-limit 429 on \"{}\" — retry-after {retry_after}s over inline cap; returning 429 to client (no switch)",
+            "[TeamRouter] Rate-limit 429 on \"{}\" — retry-after {retry_after}s over inline cap; returning 429 to client (no switch)",
             attempt.name()
         );
         ctx.outcome.status = Some(429);
@@ -430,10 +430,10 @@ impl Forward<'_> {
         let windows = safe_line(&spent.join(", "), 80);
         if fable {
             console_log!(
-                "[TeamClaude] Fable weekly exhausted on \"{name}\" — switching account for this Fable request"
+                "[TeamRouter] Fable weekly exhausted on \"{name}\" — switching account for this Fable request"
             );
         } else if !account_wide {
-            console_log!("[TeamClaude] {windows} spent on \"{name}\" — switching account for this request");
+            console_log!("[TeamRouter] {windows} spent on \"{name}\" — switching account for this request");
         } else {
             let hold = retry_after.clamp(1.0, 3600.0);
             let which = if spent.is_empty() { String::new() } else { format!(" ({windows} spent)") };
@@ -451,7 +451,7 @@ impl Forward<'_> {
                 .collect();
             let later = if outlasts.is_empty() { String::new() } else { format!(" ({})", outlasts.join(", ")) };
             console_log!(
-                "[TeamClaude] Quota rejection (429) on \"{name}\"{which} — throttling {hold}s{later} and switching account"
+                "[TeamRouter] Quota rejection (429) on \"{name}\"{which} — throttling {hold}s{later} and switching account"
             );
             self.manager.mark_rate_limited(attempt.account.index(), hold);
         }
@@ -482,7 +482,7 @@ impl Forward<'_> {
         {
             ctx.request_scoped_retried = true;
             console_log!(
-                "[TeamClaude] 429 followed the request onto \"{name}\" with no rate-limit headers — retrying it once on the same account in {delay}ms{said}"
+                "[TeamRouter] 429 followed the request onto \"{name}\" with no rate-limit headers — retrying it once on the same account in {delay}ms{said}"
             );
             self.wait_for_retry(ctx, delay).await;
             if self.res.client_gone() {
@@ -492,10 +492,10 @@ impl Forward<'_> {
                 ctx.hop_to = Some(attempt.account.clone());
                 return Some(attempt.plan.spent());
             }
-            console_log!("[TeamClaude] \"{}\" was removed during the wait — no retry", attempt.shown());
+            console_log!("[TeamRouter] \"{}\" was removed during the wait — no retry", attempt.shown());
         }
         console_log!(
-            "[TeamClaude] 429 followed the request onto \"{name}\" with no rate-limit headers — it is about the request, not the accounts; returning it to the client{said}"
+            "[TeamRouter] 429 followed the request onto \"{name}\" with no rate-limit headers — it is about the request, not the accounts; returning it to the client{said}"
         );
         None
     }
@@ -519,7 +519,7 @@ impl Forward<'_> {
             self.manager.mark_refused(account, &refusal);
             ctx.refuse(Refusal { account: account.clone(), status: 400, verification: None });
             console_error!(
-                "[TeamClaude] 400 on \"{}\"; upstream refused the account ({}), failing over",
+                "[TeamRouter] 400 on \"{}\"; upstream refused the account ({}), failing over",
                 attempt.shown(),
                 refusal.code
             );
@@ -536,7 +536,7 @@ impl Forward<'_> {
         ctx.tried.insert(account);
         let until = until.map(|until| format!(" until {}", iso_string(until))).unwrap_or_default();
         console_error!(
-            "[TeamClaude] 400 on \"{}\"; its ChatGPT plan does not serve {}, out of rotation for that model{until}, failing over",
+            "[TeamRouter] 400 on \"{}\"; its ChatGPT plan does not serve {}, out of rotation for that model{until}, failing over",
             attempt.shown(),
             safe_line(&model, 64)
         );
@@ -607,11 +607,11 @@ impl Forward<'_> {
             Some(hold) => {
                 let link = hold.url.as_ref().map(|url| format!(" — complete it at {url}")).unwrap_or_default();
                 console_error!(
-                    "[TeamClaude] 403 on \"{name}\"; upstream requires identity verification, so the credential is valid and re-login will not help{link}"
+                    "[TeamRouter] 403 on \"{name}\"; upstream requires identity verification, so the credential is valid and re-login will not help{link}"
                 );
             }
             None => {
-                console_error!("[TeamClaude] 403 on \"{name}\"; upstream refused the account credential{cooldown}")
+                console_error!("[TeamRouter] 403 on \"{name}\"; upstream refused the account credential{cooldown}")
             }
         }
         ctx.refuse(refusal);
@@ -635,7 +635,7 @@ impl Forward<'_> {
             ctx.reauthed.insert(account);
             body = None;
             let then = if attempt.recheck { "" } else { " and retrying" };
-            console_log!("[TeamClaude] 401 on \"{}\" — token rejected; forcing refresh{then}", attempt.name());
+            console_log!("[TeamRouter] 401 on \"{}\" — token rejected; forcing refresh{then}", attempt.name());
             manager.ensure_token_fresh(account.index(), true).await;
             if self.res.client_gone() {
                 return Err(ctx.client_left());
@@ -656,7 +656,7 @@ impl Forward<'_> {
         if let Some(bytes) = bytes.filter(|b| is_oauth && is_oauth_scope_401(b)) {
             let path = self.req.url.split('?').next().unwrap_or("");
             console_error!(
-                "[TeamClaude] 401 on \"{}\" for {}: its token lacks a scope this endpoint accepts; the account stays in rotation{said}",
+                "[TeamRouter] 401 on \"{}\" for {}: its token lacks a scope this endpoint accepts; the account stays in rotation{said}",
                 attempt.shown(),
                 safe_line(path, 120)
             );
@@ -675,7 +675,7 @@ impl Forward<'_> {
         }
         ctx.refuse(Refusal { account: account.clone(), status: 401, verification: None });
         let then = if attempt.recheck { "returning the pool retry-after" } else { "failing over to another account" };
-        console_error!("[TeamClaude] 401 on \"{}\"; {then}{said}", attempt.shown());
+        console_error!("[TeamRouter] 401 on \"{}\"; {then}{said}", attempt.shown());
         Err(self.unless_gone(ctx, plan.spent()))
     }
 
@@ -709,7 +709,7 @@ impl Forward<'_> {
             drop(peeked.body);
             ctx.stream_failure_hops += 1.0;
             console_log!(
-                "[TeamClaude] Stream failed inside a {status} on \"{name}\" ({code}) — failing over once to \"{}\"",
+                "[TeamRouter] Stream failed inside a {status} on \"{name}\" ({code}) — failing over once to \"{}\"",
                 alternate.name()
             );
             return Err(self.hop(ctx, attempt, alternate));
@@ -719,7 +719,7 @@ impl Forward<'_> {
             ctx.stream_failure_retries += 1.0;
             ctx.stream_failure_hops = 0.0;
             console_log!(
-                "[TeamClaude] Stream failed inside a {status} on \"{name}\" ({code}) with its hops spent — retrying in {}s (retry {} of {})",
+                "[TeamRouter] Stream failed inside a {status} on \"{name}\" ({code}) with its hops spent — retrying in {}s (retry {} of {})",
                 policy.retry_delay_ms / 1000.0,
                 ctx.stream_failure_retries,
                 policy.retries
@@ -845,7 +845,7 @@ impl Forward<'_> {
                 }
                 Held::Larger(rest) => {
                     console_log!(
-                        "[TeamClaude] A {status} answer from \"{}\" is larger than {}; relaying it as it arrives instead of holding it",
+                        "[TeamRouter] A {status} answer from \"{}\" is larger than {}; relaying it as it arrives instead of holding it",
                         attempt.shown(),
                         buffered_response_limit_label()
                     );

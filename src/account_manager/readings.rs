@@ -158,7 +158,7 @@ impl AccountManager {
             }
         });
         if end_probing(account) {
-            console_log!("[TeamClaude] Learned weekly quota for \"{}\", re-evaluating selection", shown(account));
+            console_log!("[TeamRouter] Learned weekly quota for \"{}\", re-evaluating selection", shown(account));
         }
         self.observe_burn_rate(account, &observed);
         self.observe_outside_spend(account, &observed, true);
@@ -168,7 +168,7 @@ impl AccountManager {
         });
         if let Some(bucket) = self.near_quota_bucket(account, None) {
             let pct = self.bucket_pct(account, &bucket, None).map_or_else(String::new, |pct| format!(" ({pct}%)"));
-            console_log!("[TeamClaude] \"{}\" near {bucket} quota{pct}", shown(account));
+            console_log!("[TeamRouter] \"{}\" near {bucket} quota{pct}", shown(account));
         }
     }
 
@@ -234,7 +234,7 @@ impl AccountManager {
             q.unified_7d_fable_reset = reset_header_ms(unified("7d_oi-reset")).or(q.unified_7d_fable_reset);
         });
         if end_probing(&account) {
-            console_log!("[TeamClaude] Learned weekly quota for \"{}\", re-evaluating selection", shown(&account));
+            console_log!("[TeamRouter] Learned weekly quota for \"{}\", re-evaluating selection", shown(&account));
         }
         account.update(|a| {
             // The verdict is on this answer. A family's spent window makes it `rejected` too, while the shared windows
@@ -257,7 +257,7 @@ impl AccountManager {
         if let Some(bucket) = self.near_quota_bucket(&account, model) {
             let pct = self.bucket_pct(&account, &bucket, model).map_or_else(|| "?".into(), js::to_string);
             console_log!(
-                "[TeamClaude] Account \"{}\" at {pct}% {bucket} usage — will switch on next request",
+                "[TeamRouter] Account \"{}\" at {pct}% {bucket} usage — will switch on next request",
                 shown(&account)
             );
         }
@@ -363,7 +363,7 @@ impl AccountManager {
             }
         });
         for line in said {
-            console_log!("[TeamClaude] Account \"{name}\" {line}");
+            console_log!("[TeamRouter] Account \"{name}\" {line}");
         }
         end_probing(&account);
     }
@@ -447,20 +447,20 @@ impl AccountManager {
                 a.subscription_lost = Some(SubscriptionLost { plan: plan.into(), since: now_ms() });
             });
             console_log!(
-                "[TeamClaude] Account \"{name}\": its OAuth profile no longer shows the Claude {plan} plan — renew the plan or disable the account"
+                "[TeamRouter] Account \"{name}\": its OAuth profile no longer shows the Claude {plan} plan — renew the plan or disable the account"
             );
         } else if lost && flags.iter().any(|f| **f == Value::Bool(true)) {
             account.update(|a| a.subscription_lost = None);
             self.clear_family_refusals_for_plan_change(&account);
             console_log!(
-                "[TeamClaude] Account \"{name}\": its OAuth profile shows the Claude {} plan again",
+                "[TeamRouter] Account \"{name}\": its OAuth profile shows the Claude {} plan again",
                 now.unwrap_or("null")
             );
         } else if let (Some(plan), Some(now)) = (plan, now)
             && (plan != now || (tier.is_some() && tier_now != tier))
         {
             console_log!(
-                "[TeamClaude] Account \"{name}\": plan changed from {} to {}",
+                "[TeamRouter] Account \"{name}\": plan changed from {} to {}",
                 label(plan, &tier),
                 label(now, &tier_now)
             );
@@ -496,7 +496,7 @@ impl AccountManager {
         if account.update(|a| std::mem::take(&mut a.family_refusals)).is_empty() {
             return;
         }
-        console_log!("[TeamClaude] Account \"{}\": cleared usage-credit holds from its previous plan", shown(account));
+        console_log!("[TeamRouter] Account \"{}\": cleared usage-credit holds from its previous plan", shown(account));
     }
 
     /// A third-party backend's own reading (`backend_quota.rs`), kept apart from the subscription windows.
@@ -524,7 +524,7 @@ impl AccountManager {
             a.throttled_at = Some(now);
         });
         console_log!(
-            "[TeamClaude] Account \"{}\" rate limited for {}s",
+            "[TeamRouter] Account \"{}\" rate limited for {}s",
             shown(&account),
             js::to_string(retry_after_seconds)
         );
@@ -541,7 +541,7 @@ impl AccountManager {
             a.throttled_at = None;
         });
         console_log!(
-            "[TeamClaude] Account \"{}\" revalidated — rate limit no longer applies, back in rotation",
+            "[TeamRouter] Account \"{}\" revalidated — rate limit no longer applies, back in rotation",
             shown(&account)
         );
     }
@@ -561,7 +561,7 @@ impl AccountManager {
             return;
         }
         account.update(|a| a.quota.clear_status());
-        console_log!("[TeamClaude] Account \"{}\" upstream rejection cleared — it no longer applies", shown(&account));
+        console_log!("[TeamRouter] Account \"{}\" upstream rejection cleared — it no longer applies", shown(&account));
     }
 }
 

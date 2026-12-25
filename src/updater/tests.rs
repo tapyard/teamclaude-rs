@@ -48,7 +48,7 @@ fn record(dir: &TempDir, package: &str, bins: Value) {
 fn install_kind_detects_a_git_checkout_by_a_git_dir() {
     let dir = TempDir::new();
     std::fs::create_dir(dir.join(".git")).unwrap();
-    let program = dir.join("bin/teamclaude");
+    let program = dir.join("bin/teamrouter");
     assert_eq!(kind_of(&program), Kind::Checkout);
     // Dotfiles under git with the program in ~/bin.
     let around = Surroundings { home: Some(dir.path().to_path_buf()), ..Surroundings::default() };
@@ -59,26 +59,26 @@ fn install_kind_detects_a_git_checkout_by_a_git_dir() {
 #[test]
 fn install_kind_flags_a_cargo_install_and_distinguishes_a_copied_file() {
     let dir = TempDir::new();
-    let program = dir.join("bin/teamclaude");
+    let program = dir.join("bin/teamrouter");
     assert_eq!(kind_of(&program), Kind::File);
-    record(&dir, &format!("teamclaude-rs 0.1.0 ({CRATES_IO})"), json!(["teamclaude"]));
+    record(&dir, &format!("teamrouter-rs 0.1.0 ({CRATES_IO})"), json!(["teamrouter"]));
     let root = dir.path().to_path_buf();
     assert_eq!(kind_of(&program), Kind::Cargo(root.clone()));
     // The record names what it owns: a file beside it is somebody's own, and so is one outside `bin`.
-    assert_eq!(kind_of(dir.join("bin/teamclaude-old")), Kind::File);
-    assert_eq!(kind_of(dir.join("tools/teamclaude")), Kind::File);
+    assert_eq!(kind_of(dir.join("bin/teamrouter-old")), Kind::File);
+    assert_eq!(kind_of(dir.join("tools/teamrouter")), Kind::File);
 
     // The older record alone, as cargo-binstall may leave it, with a list over several lines before ours.
     std::fs::remove_file(dir.join(".crates2.json")).unwrap();
     let toml = "[v1]\n\"fd 1.0.0 (path+file:///x)\" = [\n    \"fd\",\n    \"fdx\",\n]\n\
-                \"teamclaude-rs 0.1.0 (sparse+https://index.crates.io/)\" = [\"teamclaude\"]\n";
+                \"teamrouter-rs 0.1.0 (sparse+https://index.crates.io/)\" = [\"teamrouter\"]\n";
     dir.write(".crates.toml", toml);
     assert_eq!(kind_of(&program), Kind::Cargo(root.clone()));
     assert_eq!(kind_of(dir.join("bin/fdx")), Kind::OtherCargo("fd 1.0.0 (path+file:///x)".into()));
 
     // $CARGO_HOME/bin may lead elsewhere: the record is then not beside the real file.
     let home = TempDir::new();
-    let real = home.write("store/teamclaude", "");
+    let real = home.write("store/teamrouter", "");
     std::os::unix::fs::symlink(home.join("store"), home.join("bin")).unwrap();
     home.write(".crates.toml", toml);
     let real = std::fs::canonicalize(real).unwrap();
@@ -87,50 +87,103 @@ fn install_kind_flags_a_cargo_install_and_distinguishes_a_copied_file() {
     assert_eq!(install_kind(&real, &Surroundings::default()), Kind::File);
 }
 
+/// cargo installed 0.1.0, or the last version, as `teamclaude-rs`: a program of that name, which the new package does not own.
+#[tokio::test(flavor = "local")]
+async fn a_copy_installed_under_the_packages_old_name_is_told_how_to_change_over() {
+    let dir = TempDir::new();
+    let program = dir.join("bin/teamclaude");
+    record(&dir, &format!("teamclaude-rs 0.2.0 ({CRATES_IO})"), json!(["teamclaude"]));
+    assert_eq!(kind_of(&program), Kind::LegacyCargo);
+    let toml = "[v1]\n\"teamclaude-rs 0.2.0 (sparse+https://index.crates.io/)\" = [\"teamclaude\"]\n";
+    std::fs::remove_file(dir.join(".crates2.json")).unwrap();
+    dir.write(".crates.toml", toml);
+    assert_eq!(kind_of(&program), Kind::LegacyCargo);
+    record(&dir, "teamclaude-rs 0.1.0 (path+file:///x)", json!(["teamclaude"]));
+    assert!(matches!(kind_of(&program), Kind::OtherCargo(_)));
+
+    // Nothing is installed over it, whoever asks.
+    let published = Published::start().await;
+    let sources = Sources::on_port(published.server.port);
+    let refused = install(&Kind::LegacyCargo, "9.9.9", &sources, Asked::ByHand).await.unwrap_err();
+    assert_eq!(refused.message, "`teamclaude update` prints the steps");
+    let command =
+        by_hand(&Kind::LegacyCargo, &info("0.2.0", "0.3.0", true), &sources, &dir.join("none"), Asked::ByServer);
+    assert_eq!(command.as_deref(), Some("teamclaude update (it prints the steps)"));
+
+    // The log of a server says so at each start, and a prompt only when there is something to install.
+    let mut f = auto("2.0.0");
+    f.options.kind = Kind::LegacyCargo;
+    f.options.steps.check = Rc::new(|_| Box::pin(async { Some(info("0.2.0", "0.2.0", false)) }));
+    for (at_prompt, lines) in [(true, 0), (false, 1)] {
+        f.options.at_prompt = at_prompt;
+        assert_eq!(auto_update(f.options.clone()).await, AutoUpdated::UpToDate(info("0.2.0", "0.2.0", false)));
+        assert_eq!(f.logs.borrow().len(), lines);
+    }
+    // Not the commands: pasted from here they would delete the program of the server that is running.
+    let line = f.logs.borrow()[0].clone();
+    assert!(line.ends_with("Run `teamclaude update` for the steps") && !line.contains("uninstall"), "{line}");
+
+    // What the old file still serves is moved before it goes, and what calls it by name is given the new one after.
+    let steps: Vec<String> = change_over(Path::new("/home/me/.cargo/bin/teamclaude")).map(|(step, _)| step).into();
+    assert_eq!(
+        steps,
+        [
+            "cargo install teamrouter-rs --locked",
+            "teamrouter service install",
+            "teamrouter alias --install",
+            "cargo uninstall teamclaude-rs",
+            "ln -s teamrouter /home/me/.cargo/bin/teamclaude",
+        ]
+    );
+    let [.., (link, _)] = change_over(Path::new("/home/a b/teamclaude"));
+    assert_eq!(link, "ln -s teamrouter '/home/a b/teamclaude'");
+    assert!(f.installs.borrow().is_empty());
+}
+
 #[test]
 fn a_build_that_cargo_installed_from_elsewhere_is_not_replaced_by_the_published_one() {
     for package in [
-        "teamclaude-rs 0.1.0 (path+file:///home/me/teamclaude-rs)",
-        "teamclaude-rs 0.1.0 (git+https://github.com/me/teamclaude-rs#abc)",
-        "teamclaude-rs-fork 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+        "teamrouter-rs 0.1.0 (path+file:///home/me/teamrouter-rs)",
+        "teamrouter-rs 0.1.0 (git+https://github.com/me/teamrouter-rs#abc)",
+        "teamrouter-rs-fork 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
     ] {
         let dir = TempDir::new();
-        record(&dir, package, json!(["teamclaude"]));
-        assert_eq!(kind_of(dir.join("bin/teamclaude")), Kind::OtherCargo(package.into()));
+        record(&dir, package, json!(["teamrouter"]));
+        assert_eq!(kind_of(dir.join("bin/teamrouter")), Kind::OtherCargo(package.into()));
     }
     // A record that cannot be read is no record.
     let dir = TempDir::new();
     dir.write(".crates2.json", "{\"installs\": [1]}");
-    dir.write(".crates.toml", "\"teamclaude-rs 0.1.0\" = [\"teamclaude\"");
-    assert_eq!(kind_of(dir.join("bin/teamclaude")), Kind::File);
+    dir.write(".crates.toml", "\"teamrouter-rs 0.1.0\" = [\"teamrouter\"");
+    assert_eq!(kind_of(dir.join("bin/teamrouter")), Kind::File);
 }
 
 // js: updater.test.js:44
 #[test]
 fn install_kind_knows_the_places_that_have_a_way_of_their_own() {
-    assert_eq!(kind_of("/usr/local/bin/teamclaude"), Kind::File);
-    assert_eq!(kind_of("/nix/store/abc-teamclaude-0.1.0/bin/.teamclaude-wrapped"), Kind::Nix);
+    assert_eq!(kind_of("/usr/local/bin/teamrouter"), Kind::File);
+    assert_eq!(kind_of("/nix/store/abc-teamrouter-0.1.0/bin/.teamrouter-wrapped"), Kind::Nix);
 
     let around = Surroundings { deployed: Some("/opt/teamclaude/releases".into()), ..Surroundings::default() };
     assert_eq!(install_kind(Path::new("/opt/teamclaude/releases/1a2b/bin/teamclaude"), &around), Kind::Deployment);
     assert_eq!(install_kind(Path::new("/opt/teamclaude/teamclaude"), &around), Kind::File);
 
     let around = Surroundings { in_image: true, ..Surroundings::default() };
-    assert_eq!(install_kind(Path::new("/usr/local/bin/teamclaude"), &around), Kind::Container);
+    assert_eq!(install_kind(Path::new("/usr/local/bin/teamrouter"), &around), Kind::Container);
 
     let dir = TempDir::new();
     dir.write("target/CACHEDIR.TAG", "Signature: 8a47\n# This file is a cache directory tag created by cargo.\n");
     for built in [
-        "target/release/teamclaude",
-        "target/x86_64-unknown-linux-musl/release/teamclaude",
-        "target/debug/build/teamclaude-rs/0123456789abcdef/out/teamclaude-0123456789abcdef",
+        "target/release/teamrouter",
+        "target/x86_64-unknown-linux-musl/release/teamrouter",
+        "target/debug/build/teamrouter-rs/0123456789abcdef/out/teamrouter-0123456789abcdef",
     ] {
         assert_eq!(kind_of(dir.join(built)), Kind::BuildTree, "{built}");
     }
     dir.write("made-before/release/.fingerprint/x/y", "");
-    assert_eq!(kind_of(dir.join("made-before/release/deps/teamclaude-0123")), Kind::BuildTree);
+    assert_eq!(kind_of(dir.join("made-before/release/deps/teamrouter-0123")), Kind::BuildTree);
     dir.write("backup/CACHEDIR.TAG", "Signature: 8a47\n# made by something else\n");
-    assert_eq!(kind_of(dir.join("backup/bin/teamclaude")), Kind::File);
+    assert_eq!(kind_of(dir.join("backup/bin/teamrouter")), Kind::File);
     // This test itself is such a copy.
     assert_eq!(own_kind(), Kind::BuildTree);
 }
@@ -141,10 +194,10 @@ fn every_other_copy_is_told_its_own_way() {
     for (kind, command) in [
         (Kind::Checkout, "`git pull`"),
         (Kind::BuildTree, "build it again"),
-        (Kind::Deployment, "teamclaude deploy ref <ref>"),
+        (Kind::Deployment, "teamrouter deploy ref <ref>"),
         (Kind::Container, "take a newer image"),
         (Kind::Nix, "update the flake input"),
-        (Kind::OtherCargo("x 1.0.0 (path+file:///x)".into()), "cargo install --locked --force teamclaude-rs"),
+        (Kind::OtherCargo("x 1.0.0 (path+file:///x)".into()), "cargo install --locked --force teamrouter-rs"),
     ] {
         assert!(kind.advice().is_some_and(|advice| advice.contains(command)), "{kind:?}");
     }
@@ -157,7 +210,7 @@ const SUM: &str = "8b0fb0c6b0f0f0a1c6d9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b
 
 fn row(version: &str, change: Value) -> String {
     let mut row =
-        json!({"name": "teamclaude-rs", "vers": version, "deps": [], "cksum": SUM, "features": {}, "yanked": false});
+        json!({"name": "teamrouter-rs", "vers": version, "deps": [], "cksum": SUM, "features": {}, "yanked": false});
     for (key, value) in change.as_object().unwrap() {
         row[key] = value.clone();
     }
@@ -180,7 +233,7 @@ fn the_index_gives_the_newest_version_that_may_be_installed() {
         row("0.9.2", json!({"v": 3})),
         row("0.9.3", json!({"cksum": "not a hash"})),
         row("0.9.4", json!({"cksum": SUM.to_uppercase()})),
-        row("0.9.5", json!({"name": "teamclaude"})),
+        row("0.9.5", json!({"name": "teamrouter"})),
         plain("1.0.0-rc.1"),
         plain("1.0.0+build"),
         plain("v1.0.0"),
@@ -190,7 +243,7 @@ fn the_index_gives_the_newest_version_that_may_be_installed() {
         plain("99.0.0 || evil"),
         plain("99999999999999999999.0.0"),
         plain("+1.0.0"),
-        "{\"name\":\"teamclaude-rs\",\"vers\":\"1.0".into(),
+        "{\"name\":\"teamrouter-rs\",\"vers\":\"1.0".into(),
         "[]".into(),
         String::new(),
     ];
@@ -210,8 +263,8 @@ async fn fetch_latest_reads_the_newest_version_from_the_index() {
     let found = fetch_latest(&published.sources(), 5000.0).await.unwrap().unwrap();
     assert_eq!(found.version, "1.2.3");
     let asked = published.server.requests();
-    assert_eq!((asked.len(), asked[0].path.as_str()), (1, "/index/te/am/teamclaude-rs"));
-    assert_eq!(asked[0].header("user-agent"), Some(concat!("teamclaude-rs/", env!("CARGO_PKG_VERSION"))));
+    assert_eq!((asked.len(), asked[0].path.as_str()), (1, "/index/te/am/teamrouter-rs"));
+    assert_eq!(asked[0].header("user-agent"), Some(concat!("teamrouter-rs/", env!("CARGO_PKG_VERSION"))));
 }
 
 // js: updater.test.js:73
@@ -231,7 +284,7 @@ async fn fetch_latest_fails_on_a_bad_answer_and_finds_nothing_before_the_first_p
         (Reply::full(302, &[("location", "http://mirror.example/index")], ""), "only https is allowed"),
         (Reply::full(302, &[("location", "file:///etc/passwd")], ""), "only https is allowed"),
         (Reply::full(302, &[], ""), "redirected nowhere"),
-        (Reply::full(302, &[("location", "/index/te/am/teamclaude-rs")], ""), "too many redirects"),
+        (Reply::full(302, &[("location", "/index/te/am/teamrouter-rs")], ""), "too many redirects"),
         (Reply::chunked(200, &[]).chunk("{\"name\"").reset(), ""),
         (Reply::hang(), "timeout"),
     ] {
@@ -249,7 +302,7 @@ fn the_published_sources_are_fixed() {
     for place in [
         "https://index.crates.io\"",
         "https://static.crates.io/crates\"",
-        "https://github.com/tapyard/teamclaude-rs/releases/download\"",
+        "https://github.com/tapyard/teamrouter-rs/releases/download\"",
         "loopback: false",
     ] {
         assert!(sources.contains(place), "{sources}");
@@ -339,6 +392,20 @@ async fn a_failed_check_is_not_repeated_the_same_day_and_a_withdrawn_crate_is_fo
     assert!(!update_available_from_cache("1.0.0", &dir.join("update-check.json")));
 }
 
+/// 0.1.0 keeps what it knows of `teamclaude-rs` in the same file, and runs again after a way back.
+#[tokio::test(flavor = "local")]
+async fn the_entry_of_the_packages_old_name_is_neither_read_nor_lost() {
+    let dir = TempDir::new();
+    let path = dir.write("update-check.json", "{\"teamclaude-rs\":{\"checkedAt\":5000,\"latest\":\"9.0.0\"}}");
+    assert!(!update_available_from_cache("0.2.0", &path), "a version of the package that ended");
+    let published = Published::of(&Version::saying("0.2.0", "0.2.0")).await;
+    let found = check_for_update(check(&dir, "0.2.0", &published, 5_001.0)).await;
+    assert_eq!(found, Some(info("0.2.0", "0.2.0", false)));
+    let expected = "{\"teamclaude-rs\":{\"checkedAt\":5000,\"latest\":\"9.0.0\"},\
+                     \"teamrouter-rs\":{\"checkedAt\":5001,\"latest\":\"0.2.0\"}}";
+    assert_eq!(dir.read("update-check.json"), expected);
+}
+
 /// The Node version keeps its own answer at the top of the same file: `{"checkedAt":…,"latest":"1.1.40"}`.
 #[tokio::test(flavor = "local")]
 async fn the_node_versions_entry_in_the_same_file_is_neither_read_nor_lost() {
@@ -350,7 +417,7 @@ async fn the_node_versions_entry_in_the_same_file_is_neither_read_nor_lost() {
     assert_eq!(found, Some(info("0.1.0", "0.1.0", false)));
     assert_eq!(published.asked().len(), 1, "a check of the Node version is not one of ours");
     let expected =
-        "{\"checkedAt\":5000,\"latest\":\"1.1.40\",\"teamclaude-rs\":{\"checkedAt\":5001,\"latest\":\"0.1.0\"}}";
+        "{\"checkedAt\":5000,\"latest\":\"1.1.40\",\"teamrouter-rs\":{\"checkedAt\":5001,\"latest\":\"0.1.0\"}}";
     assert_eq!(dir.read("update-check.json"), expected);
     // In a file of ours alone it finds no answer and no time, so it asks npm.
     std::fs::remove_file(&path).unwrap();
@@ -395,7 +462,7 @@ struct CargoRig {
 /// `binstall` and `cargo` say what each does with the installed program; without `binstall` there is none.
 fn cargo_rig(sources: &Sources, binstall: Option<Act>, cargo: Act) -> CargoRig {
     let dir = TempDir::new();
-    let program = dir.join("bin/teamclaude");
+    let program = dir.join("bin/teamrouter");
     script(&program, "1.0.0");
     let calls = Spawned::default();
     let tools = Tools {
@@ -426,7 +493,7 @@ impl CargoRig {
     }
 
     async fn says(&self) -> String {
-        replace::version_of(&self.dir.join("bin/teamclaude")).await.unwrap()
+        replace::version_of(&self.dir.join("bin/teamrouter")).await.unwrap()
     }
 }
 
@@ -453,7 +520,7 @@ async fn an_update_with_cargo_installs_the_requested_version_in_the_same_root() 
     let calls = rig.calls.borrow();
     let root = rig.dir.path().to_str().unwrap();
     assert_eq!(calls[0].0, Path::new("/tools/cargo"));
-    assert_eq!(calls[0].1, ["install", "--locked", "--registry", "crates-io", "--root", root, "teamclaude-rs@=2.3.4"]);
+    assert_eq!(calls[0].1, ["install", "--locked", "--registry", "crates-io", "--root", root, "teamrouter-rs@=2.3.4"]);
     let options = &calls[0].2;
     assert!(options.yielding && options.quiet && options.cwd == rig.dir.path());
     assert!(options.env.contains(&("HTTPS_PROXY", None)), "no proxy is set, so cargo gets none either");
@@ -552,7 +619,7 @@ async fn cargo_binstall_is_preferred_and_what_it_installs_is_checked() {
     good.install.update("2.0.0").await.unwrap();
     assert_eq!(good.tools(), ["cargo-binstall"]);
     let argv = good.calls.borrow()[0].1.clone();
-    for part in ["--no-confirm", "crate-meta-data", TARGET, good.dir.path().to_str().unwrap(), "teamclaude-rs@=2.0.0"] {
+    for part in ["--no-confirm", "crate-meta-data", TARGET, good.dir.path().to_str().unwrap(), "teamrouter-rs@=2.0.0"] {
         assert!(argv.iter().any(|arg| arg == part), "{argv:?}");
     }
 
@@ -583,7 +650,7 @@ async fn cargo_binstall_is_preferred_and_what_it_installs_is_checked() {
     bare.install.update("3.0.0").await.unwrap();
     assert_eq!(bare.tools(), ["cargo"]);
     let left: Vec<_> = std::fs::read_dir(bare.dir.join("bin")).unwrap().map(|e| e.unwrap().file_name()).collect();
-    assert_eq!(left, ["teamclaude"]);
+    assert_eq!(left, ["teamrouter"]);
 }
 
 #[test]
@@ -605,7 +672,7 @@ fn the_tools_are_found_on_path_and_in_the_root() {
 /// A program 1.0.0 in a directory of its own.
 fn placed() -> (TempDir, PathBuf) {
     let dir = TempDir::new();
-    let program = dir.join("bin/teamclaude");
+    let program = dir.join("bin/teamrouter");
     script(&program, "1.0.0");
     (dir, program)
 }
@@ -628,8 +695,9 @@ async fn a_binary_is_replaced_with_its_mode_and_the_old_one_stays_beside_it() {
     let (dir, program) = placed();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o750)).unwrap();
     // Left by an update that was killed, and by one before that.
-    dir.write("bin/.teamclaude-update-0123/archive.tar.gz", "half");
-    dir.write("bin/teamclaude.previous", "older still");
+    dir.write("bin/.teamclaude-update-0123/archive.tar.gz", "half, of 0.1.0");
+    dir.write("bin/.teamrouter-update-0123/archive.tar.gz", "half");
+    dir.write("bin/teamrouter.previous", "older still");
     let before = std::fs::metadata(&program).unwrap();
     let link = dir.join("link");
     std::os::unix::fs::symlink(&program, &link).unwrap();
@@ -639,8 +707,8 @@ async fn a_binary_is_replaced_with_its_mode_and_the_old_one_stays_beside_it() {
     let after = std::fs::metadata(&program).unwrap();
     assert_eq!((after.mode() & 0o7777, after.uid(), after.gid()), (0o750, before.uid(), before.gid()));
     assert_ne!(after.ino(), before.ino(), "a running program keeps its file");
-    assert_eq!(beside(&program), ["teamclaude", "teamclaude.previous"]);
-    let previous = std::fs::metadata(dir.join("bin/teamclaude.previous")).unwrap();
+    assert_eq!(beside(&program), ["teamrouter", "teamrouter.previous"]);
+    let previous = std::fs::metadata(dir.join("bin/teamrouter.previous")).unwrap();
     assert_eq!((previous.ino(), previous.mode()), (before.ino(), before.mode()));
 
     // A server that started as 1.0.0 comes to it once more.
@@ -658,8 +726,8 @@ async fn what_does_not_match_the_package_is_not_installed() {
     };
     let entry = |version: &mut Version, key: &str, value: Value| version.binaries["binaries"][TARGET][key] = value;
     let evil = Version::new("2.0.0", b"#!/bin/sh\necho 2.0.0 # evil\n");
-    let outside = tar_gz(&[("../teamclaude", b"x")]);
-    let bomb = tar_gz(&[("x/teamclaude", &vec![0; 300 * 1024 * 1024])]);
+    let outside = tar_gz(&[("../teamrouter", b"x")]);
+    let bomb = tar_gz(&[("x/teamrouter", &vec![0; 300 * 1024 * 1024])]);
     let archive = |bytes: &Vec<u8>| {
         let mut version = Version::saying("2.0.0", "2.0.0");
         entry(&mut version, "sha256", json!(crate::crypto::sha256_hex(bytes)));
@@ -678,7 +746,7 @@ async fn what_does_not_match_the_package_is_not_installed() {
         (with(&|v| v.binaries["binaries"] = json!({"riscv64gc-unknown-linux-musl": {}})), "no binary of 2.0.0"),
         (with(&|v| entry(v, "archive", json!("../../evil.tar.gz"))), "describes its binary"),
         (with(&|v| entry(v, "size", json!(1e12))), "describes its binary"),
-        (with(&|v| v.package = Some(tar_gz(&[("teamclaude-rs-2.0.0/Cargo.toml", b"x")]))), "holds no"),
+        (with(&|v| v.package = Some(tar_gz(&[("teamrouter-rs-2.0.0/Cargo.toml", b"x")]))), "holds no"),
         (with(&|v| v.package = Some(b"not a package".to_vec())), ""),
         (archive(&outside), "climbs out"),
         (archive(&bomb), "larger than"),
@@ -692,7 +760,7 @@ async fn what_does_not_match_the_package_is_not_installed() {
         let (_dir, program) = placed();
         let err = replace_with(&published, &program, "2.0.0").await.expect_err(expected);
         assert!(err.message.contains(expected), "{} / {expected}", err.message);
-        assert_eq!(beside(&program), ["teamclaude"], "{expected}");
+        assert_eq!(beside(&program), ["teamrouter"], "{expected}");
         assert_eq!(replace::version_of(&program).await.unwrap(), "1.0.0");
     }
     // The package is not the one the index knows.
@@ -722,7 +790,7 @@ async fn an_interrupted_or_refused_download_changes_nothing() {
         let (_dir, program) = placed();
         let err = replace_with(&published, &program, "2.0.0").await.unwrap_err();
         assert!(err.message.contains(expected) && !err.message.contains("secret"), "{}", err.message);
-        assert_eq!(beside(&program), ["teamclaude"]);
+        assert_eq!(beside(&program), ["teamrouter"]);
     }
     // As GitHub answers: a redirect to the file itself.
     let published = Published::of(&version).await;
@@ -766,7 +834,7 @@ async fn two_updates_at_once_do_not_meet() {
     assert_eq!(err.message, "another update is running");
     gate.open();
     assert_eq!(first.await.unwrap().unwrap(), Outcome::Installed);
-    assert_eq!(beside(&program), ["teamclaude", "teamclaude.previous"]);
+    assert_eq!(beside(&program), ["teamrouter", "teamrouter.previous"]);
 }
 
 #[tokio::test(flavor = "local")]
@@ -788,7 +856,7 @@ async fn a_program_put_there_during_the_download_stays() {
     let err = update.await.unwrap().unwrap_err();
     assert!(err.message.ends_with("was replaced during the download; not touched"), "{}", err.message);
     assert_eq!(replace::version_of(&program).await.unwrap(), "3.0.0");
-    assert_eq!(beside(&program), ["teamclaude"]);
+    assert_eq!(beside(&program), ["teamrouter"]);
 }
 
 #[tokio::test(flavor = "local")]
@@ -802,7 +870,7 @@ async fn a_directory_that_cannot_be_written_is_said_before_anything_is_downloade
     assert!(!is_own(&program));
     let err = replace_with(&published, &program, "2.0.0").await.unwrap_err();
     std::fs::set_permissions(bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(err.message.ends_with("is not writable for this user; run: sudo teamclaude update"), "{}", err.message);
+    assert!(err.message.ends_with("is not writable for this user; run: sudo teamrouter update"), "{}", err.message);
     assert!(published.asked().is_empty());
     assert!(!is_own(Path::new("/bin/sh")), "a file of root's");
 }
@@ -825,6 +893,7 @@ fn auto(latest: &'static str) -> Auto {
     let options = AutoUpdate {
         disabled_by_config: false,
         force: false,
+        at_prompt: false,
         log: Rc::new(move |line| lines.borrow_mut().push(line.into())),
         kind: Kind::File,
         uid: 1000,
@@ -867,16 +936,16 @@ async fn auto_update_installs_a_well_formed_newer_version() {
     f.options.steps.install = Rc::new(|_| Box::pin(async { Err(Error::new("the disk is full")) }));
     assert!(matches!(auto_update(f.options.clone()).await, AutoUpdated::Installed(_, false)));
     let last = f.logs.borrow().last().cloned().unwrap();
-    assert_eq!(last, "[TeamClaude] Auto-update failed: the disk is full. Run manually: teamclaude update");
+    assert_eq!(last, "[TeamRouter] Auto-update failed: the disk is full. Run manually: teamrouter update");
 }
 
 #[tokio::test(flavor = "local")]
 async fn auto_update_names_the_command_where_it_may_not_install() {
     let mut f = auto("2.0.0");
-    f.options.steps.by_hand = Rc::new(|_| Some("sudo teamclaude update".into()));
+    f.options.steps.by_hand = Rc::new(|_| Some("sudo teamrouter update".into()));
     assert!(matches!(auto_update(f.options.clone()).await, AutoUpdated::Notified(_)));
     assert!(f.installs.borrow().is_empty());
-    assert_eq!(*f.logs.borrow(), ["[TeamClaude] Update available: 1.0.0 → 2.0.0. Run: sudo teamclaude update"]);
+    assert_eq!(*f.logs.borrow(), ["[TeamRouter] Update available: 1.0.0 → 2.0.0. Run: sudo teamrouter update"]);
 
     // Its own file, and a build that failed today.
     let dir = TempDir::new();
@@ -885,7 +954,7 @@ async fn auto_update_names_the_command_where_it_may_not_install() {
     assert_eq!(ask("2.0.0", &Kind::File, Asked::ByServer), None);
     let _path = crate::env::scoped(&[("PATH", Some("/nonexistent")), ("HOME", Some("/nonexistent"))]);
     let cargo = Kind::Cargo(dir.path().to_path_buf());
-    let update = Some("teamclaude update".to_string());
+    let update = Some("teamrouter update".to_string());
     assert_eq!(ask("2.0.0", &cargo, Asked::ByServer), update, "there is no cargo");
     script(&dir.join("bin/cargo"), "");
     assert_eq!(ask("2.0.0", &cargo, Asked::AfterSession), update, "nobody waits for a compiler at his prompt");
@@ -1036,7 +1105,7 @@ fn cache(content: Option<&str>) -> (TempDir, PathBuf) {
     (dir, path)
 }
 
-const CACHED: &str = "{\"teamclaude-rs\":{\"checkedAt\":1,\"latest\":\"2.0.0\"}}";
+const CACHED: &str = "{\"teamrouter-rs\":{\"checkedAt\":1,\"latest\":\"2.0.0\"}}";
 
 // js: updater.test.js:352
 #[test]
@@ -1053,7 +1122,7 @@ fn update_available_from_cache_is_false_with_no_cache_and_with_a_damaged_one() {
     let (_empty, absent) = cache(None);
     assert!(!update_available_from_cache("1.0.0", &absent));
     for damaged in
-        ["", "null", "[]", "{\"teamclaude-rs\":null}", "{\"teamclaude-rs\":{\"latest\":[2]}}", "{\"teamclaude-rs\":7}"]
+        ["", "null", "[]", "{\"teamrouter-rs\":null}", "{\"teamrouter-rs\":{\"latest\":[2]}}", "{\"teamrouter-rs\":7}"]
     {
         let (_dir, path) = cache(Some(damaged));
         assert!(!update_available_from_cache("1.0.0", &path), "{damaged}");
@@ -1065,6 +1134,6 @@ fn update_available_from_cache_is_false_with_no_cache_and_with_a_damaged_one() {
 // js: updater.test.js:369
 #[test]
 fn update_available_from_cache_ignores_how_old_the_cached_answer_is() {
-    let (_dir, path) = cache(Some("{\"teamclaude-rs\":{\"checkedAt\":0,\"latest\":\"2.0.0\"}}"));
+    let (_dir, path) = cache(Some("{\"teamrouter-rs\":{\"checkedAt\":0,\"latest\":\"2.0.0\"}}"));
     assert!(update_available_from_cache("1.0.0", &path));
 }

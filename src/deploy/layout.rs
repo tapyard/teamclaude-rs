@@ -62,12 +62,12 @@ pub fn resolve_deploy_layout(options: LayoutOptions) -> Result<Layout> {
     let config_path =
         options.config_path.map_or_else(|| config::get_config_path().to_string_lossy().into_owned(), str::to_string);
     if platform != "linux" && platform != "darwin" {
-        return Err(Error::new(format!("teamclaude deploy supports Linux and macOS, not {platform}")));
+        return Err(Error::new(format!("teamrouter deploy supports Linux and macOS, not {platform}")));
     }
     let root = platform_root(platform, &home);
     if is_at_or_below(&root, &config_path) {
         return Err(Error::new(format!(
-            "TeamClaude config cannot be stored inside the deployment root: {config_path}"
+            "TeamRouter config cannot be stored inside the deployment root: {config_path}"
         )));
     }
     let linux = platform == "linux";
@@ -96,7 +96,7 @@ pub fn resolve_deploy_layout(options: LayoutOptions) -> Result<Layout> {
 
 pub fn assert_mutation_allowed(layout: &Layout, uid: u32) -> Result<()> {
     if layout.platform == "linux" && uid != 0 {
-        return Err(Error::new("teamclaude deploy mutations require root on Linux"));
+        return Err(Error::new("teamrouter deploy mutations require root on Linux"));
     }
     Ok(())
 }

@@ -173,11 +173,11 @@ pub fn expiry_after_replacement(held: &Tokens, next: &Tokens) -> Option<f64> {
 /// The command that signs an account in again. A plain login would turn a long-lived account into a refreshing one.
 pub fn login_command_for(account: &(impl AccountRecord + ?Sized)) -> &'static str {
     if account.provider() == Provider::Codex {
-        "teamclaude login --codex"
+        "teamrouter login --codex"
     } else if account.is_long_lived() {
-        "teamclaude login --long-lived"
+        "teamrouter login --long-lived"
     } else {
-        "teamclaude login"
+        "teamrouter login"
     }
 }
 
@@ -291,7 +291,7 @@ impl RefreshTokenExpiryWarner {
             if let Some(view) = account_refresh_token_expiry(account, now).filter(|view| due && view.warn) {
                 last = Some(now);
                 lines.push(format!(
-                    "[TeamClaude] Account \"{}\": its {} {} \u{2014} run: {}",
+                    "[TeamRouter] Account \"{}\": its {} {} \u{2014} run: {}",
                     safe_line(account.name().unwrap_or(""), 64),
                     expiring_token_noun(account),
                     view.phrase,

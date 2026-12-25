@@ -126,7 +126,7 @@ pub fn bypasses_proxy(hostname: &str, no_proxy: Option<&str>) -> bool {
 
 // ── Self-proxy guard ─────────────────────────────────────────
 //
-// `teamclaude env` exports an HTTPS_PROXY that points at this very server, so a server or a command started from
+// `teamrouter env` exports an HTTPS_PROXY that points at this very server, so a server or a command started from
 // that shell inherits itself as its outgoing proxy. Nothing fails: our own listener answers, with whichever
 // account is selected, and a quota probe then stores one account's numbers under every account. A proxy that is
 // this listener is therefore dropped and reported, whoever set it.

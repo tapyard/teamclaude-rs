@@ -71,7 +71,7 @@ async fn a_refused_account_leaves_the_rotation_and_the_request_fails_over() {
         assert_eq!(row["status"], "error");
         let reason = &row["errorReason"];
         assert_eq!((&reason["code"], &reason["detail"]), (&json!(code), &body["error"]["message"]));
-        assert_eq!((&reason["link"], &reason["remedy"]), (&link, &json!("teamclaude login")));
+        assert_eq!((&reason["link"], &reason["remedy"]), (&link, &json!("teamrouter login")));
         pool.current_index.set(0);
         assert_eq!(proxy.ask("x").await.status, 200);
         assert_eq!(seen(&upstream), ["t-a", "t-b", "t-b"], "{code}: it is not asked again");
@@ -330,7 +330,7 @@ async fn a_depleted_pool_says_so_and_does_not_ask_again() {
         let (_pool, proxy) = billed(accounts, &upstream).await;
         for _ in 0..2 {
             let response = proxy.ask("claude-opus-5").await;
-            let message = "Upstream billing refused every eligible account. Check billing or purchase credits; TeamClaude retries after the billing cooldown.";
+            let message = "Upstream billing refused every eligible account. Check billing or purchase credits; TeamRouter retries after the billing cooldown.";
             assert_eq!((response.status, response.json()), (402, error("billing_error", message)));
         }
         assert_eq!(upstream.requests().len(), before + 1);

@@ -125,13 +125,13 @@ impl AccountManager {
             self.provider_cursors.borrow_mut().insert(best.with(provider_of), best.index());
             self.begin_ramp(best);
             console_log!(
-                "[TeamClaude] Account \"{name}\" session quota reset and {why} — its provider's traffic switches to it"
+                "[TeamRouter] Account \"{name}\" session quota reset and {why} — its provider's traffic switches to it"
             );
             return;
         }
         self.set_current(best);
         self.begin_ramp(best);
-        console_log!("[TeamClaude] Account \"{name}\" session quota reset and {why} — switching to it");
+        console_log!("[TeamRouter] Account \"{name}\" session quota reset and {why} — switching to it");
     }
 
     /// The bucket whose switch threshold the account is over: `unified5h`, the week that governs `model`, `tokens` or
@@ -283,7 +283,7 @@ impl AccountManager {
             |used| format!("{}% weekly used", js::to_fixed(used * 100.0, 1)),
         );
         console_log!(
-            "[TeamClaude] Starting on account \"{}\" (priority {}, {week})",
+            "[TeamRouter] Starting on account \"{}\" (priority {}, {week})",
             best.name(),
             js::to_string(priority)
         );
@@ -307,12 +307,12 @@ impl AccountManager {
             self.begin_ramp(&best);
             match current.filter(|_| scoped) {
                 Some(current) => console_log!(
-                    "[TeamClaude] Diverting \"{}\" to \"{}\" — \"{}\" cannot serve it",
+                    "[TeamRouter] Diverting \"{}\" to \"{}\" — \"{}\" cannot serve it",
                     safe_line(ask.model.unwrap_or(""), 64),
                     best.name(),
                     current.name()
                 ),
-                None => console_log!("[TeamClaude] Switched to account \"{}\"", best.name()),
+                None => console_log!("[TeamRouter] Switched to account \"{}\"", best.name()),
             }
         }
         Some(best)
@@ -359,7 +359,7 @@ impl AccountManager {
             self.set_current(&account);
         }
         self.begin_ramp(&account);
-        console_log!("[TeamClaude] Account \"{}\" reset, switching to it", account.name());
+        console_log!("[TeamRouter] Account \"{}\" reset, switching to it", account.name());
         Some(account)
     }
 

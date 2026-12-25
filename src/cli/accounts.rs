@@ -120,7 +120,7 @@ pub async fn accounts_command(args: &Args) -> Result<i32> {
     let mut accounts = config["accounts"].as_array_mut().map(std::mem::take).unwrap_or_default();
     if accounts.is_empty() {
         console_log!("No accounts configured.");
-        console_log!("Add one with: teamclaude import, teamclaude login, or teamclaude login --api");
+        console_log!("Add one with: teamrouter import, teamrouter login, or teamrouter login --api");
         return Ok(0);
     }
 
@@ -347,8 +347,8 @@ fn host_of(path: &str) -> Option<String> {
 pub async fn api_command(args: &Args) -> Result<i32> {
     let config = load_or_create_config().await?;
     let Some(path) = args.rest().first().filter(|p| !p.is_empty()) else {
-        console_error!("Usage: teamclaude api <path> [--account NAME] [--method POST] [--data JSON]");
-        console_error!("Example: teamclaude api /api/oauth/claude_cli/roles");
+        console_error!("Usage: teamrouter api <path> [--account NAME] [--method POST] [--data JSON]");
+        console_error!("Example: teamrouter api /api/oauth/claude_cli/roles");
         return Ok(1);
     };
 

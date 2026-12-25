@@ -122,3 +122,48 @@ scenario('files/two-writers', { about: 'both versions change one config at the s
   await Promise.all(Array.from({ length: 6 }, (_, i) => t.cli(`priority of k${i}`, ['priority', `k${i}`, String(i + 1)], { cmd: i % 2 ? t.node.cmd : t.side.cmd })));
   t.record('priorities', t.readJson().accounts.map((a) => a.priority));
 });
+
+// --- the names -------------------------------------------------------------------------------------------------------------------
+
+/** Everything an installation keeps, under names that both versions give it. */
+scenario('names/old-installation', { about: 'a full installation of the sample: the version under test uses every file where it is, then the sample goes on' }, async (t) => {
+  const dir = '.config';
+  await t.cli('import', ['import', '--json', JSON.stringify({ accessToken: 'sk-ant-oat01-a-1', refreshToken: 'sk-ant-ort01-a-1', expiresAt: t.in('8h') })], { cmd: t.node.cmd });
+  t.edit((c) => { Object.assign(c.proxy, { port: 3456, apiKey: 'tc-proxy-key', usageHistory: true }); c.accounts.push(t.key('k', { priority: 3 })); });
+  t.write(`~/${dir}/teamclaude.callback.json`, { access_token: 'cb-at-1', refresh_token: 'cb-rt-1', expires_in: 360000, client_id: 'cb', obtained_at: t.in('-10m'), signed_in_at: t.in('-10m') });
+  t.write(`~/${dir}/update-check.json`, { checkedAt: 1, latest: '1.1.34' });
+  t.write(`~/${dir}/teamclaude-local-ai/images/kept.txt`, 'kept');
+  t.write(`~/${dir}/teamclaude-crash.log`, 'an old crash\n');
+  const listed = () => Object.keys(t.listing(dir));
+  const ca = () => t.files(`${dir}/teamclaude-ca.pem`)?.join('\n');
+  let before = null;
+  for (const [turn, cmd] of [['the sample', t.node.cmd], ['the version under test', t.side.cmd], ['the sample again', t.node.cmd]]) {
+    await t.start({ cmd });
+    await t.ask(`${turn}: a request`, { session: 's1', text: turn });
+    await t.cli(`${turn}: env`, ['env'], { cmd });
+    await t.cli(`${turn}: priority`, ['priority', 'k', '4'], { cmd });
+    await t.stop();
+    // The certificate that clients were given stays the same, too.
+    t.record(`${turn}: files`, { listed: listed(), 'same CA': before === null || before === ca() });
+    before = ca();
+  }
+});
+
+scenario('names/new-installation', { fresh: true, about: 'a config the version under test made, which the sample finds and goes on with' }, async (t) => {
+  await t.cli('import', ['import', '--json', JSON.stringify({ accessToken: 'sk-ant-oat01-a-1', refreshToken: 'sk-ant-ort01-a-1', expiresAt: t.in('8h') })]);
+  for (const [turn, cmd] of [['the version under test', t.side.cmd], ['the sample', t.node.cmd], ['the version under test again', t.side.cmd]]) {
+    await t.start({ cmd });
+    await t.ask(`${turn}: a request`, { session: 's1', text: turn });
+    await t.cli(`${turn}: accounts`, ['accounts'], { cmd });
+    await t.stop();
+  }
+});
+
+scenario('names/both-configs', { about: 'teamrouter.json beside teamclaude.json: both versions take the first' }, async (t) => {
+  t.config({ accounts: [t.key('old')] });
+  t.write('~/.config/teamrouter.json', { proxy: { port: 3456, apiKey: 'tc-proxy-key' }, accounts: [t.key('new')] });
+  await t.start();
+  await t.ask('ask');
+  await t.cli('accounts', ['accounts']);
+  await t.cli('accounts, the sample', ['accounts'], { cmd: t.node.cmd });
+});

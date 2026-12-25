@@ -80,7 +80,7 @@ pub struct ProxyContext {
     pub config: LiveConfig,
     pub hooks: Rc<Hooks>,
     pub sx: Option<Rc<SxManager>>,
-    /// The address really bound, when it is not `config.proxy.host` (`TEAMCLAUDE_HOST` overrides that).
+    /// The address really bound, when it is not `config.proxy.host` (`TEAMROUTER_HOST` overrides that).
     pub bind_host: Option<String>,
     /// Shared with whoever shuts the server down.
     pub drain: DrainState,
@@ -172,7 +172,7 @@ fn prepare_log_dir(configured: &Value) -> Option<PathBuf> {
     let made = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir);
     let Err(err) = made else { return Some(dir) };
     let reason = Error::fs("mkdir", &dir, &err);
-    console_error!("[TeamClaude] Request logging disabled: cannot create logDir {}: {reason}", dir.display());
+    console_error!("[TeamRouter] Request logging disabled: cannot create logDir {}: {reason}", dir.display());
     None
 }
 
@@ -187,7 +187,7 @@ fn sweep_logs(dir: PathBuf, config: LiveConfig, server: &Server) {
             if removed > 0 {
                 // It names the setting that stops it: the operator may never have read about this.
                 console_log!(
-                    "[TeamClaude] Removed {removed} expired request log(s) from {} (logRetentionHours={}, set 0 to keep them)",
+                    "[TeamRouter] Removed {removed} expired request log(s) from {} (logRetentionHours={}, set 0 to keep them)",
                     dir.display(),
                     js::to_string(hours)
                 );
@@ -245,7 +245,7 @@ impl Handler for ProxyHandler {
             if !auth.ok {
                 // Logged too: a WebSocket client drops the status line, and the channel would be silently dead.
                 console_log!(
-                    "[TeamClaude] WebSocket upgrade refused (no proxy key) from {} for {}",
+                    "[TeamRouter] WebSocket upgrade refused (no proxy key) from {} for {}",
                     safe_line(request.socket.remote_address.as_deref().unwrap_or("unknown"), SAFE_LINE_MAX),
                     safe_line(&request.url, SAFE_LINE_MAX)
                 );
@@ -265,7 +265,7 @@ impl Handler for ProxyHandler {
 pub(crate) async fn answer_unhandled(handling: impl Future<Output = ()>, res: Response) {
     let Err(panic) = AssertUnwindSafe(handling).catch_unwind().await else { return };
     let reason = panic.downcast_ref::<&str>().map(|s| (*s).to_string()).or_else(|| panic.downcast_ref().cloned());
-    listener::report_failure(&format!("[TeamClaude] Unhandled error: {}", reason.as_deref().unwrap_or("panic")));
+    listener::report_failure(&format!("[TeamRouter] Unhandled error: {}", reason.as_deref().unwrap_or("panic")));
     if !res.headers_sent() && !res.client_gone() {
         let error = json!({"type": "proxy_error", "message": "Internal proxy error"});
         res.send_json(502, &json!({"type": "error", "error": error}));

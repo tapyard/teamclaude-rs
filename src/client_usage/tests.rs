@@ -176,9 +176,28 @@ fn dimensions_are_resolved_from_configured_headers_only() {
     assert_eq!(resolve_usage_dimensions(&proxy, &headers), [project]);
     let mut names: Vec<String> = usage_dimension_header_names(&proxy).into_iter().collect();
     names.sort();
+    names.retain(|name| !name.starts_with("x-teamrouter-"));
     assert_eq!(names, ["x-teamclaude-project", "x-teamclaude-ref"]);
     assert_eq!(resolve_usage_dimensions(&json!({}), &headers), []);
     assert_eq!(resolve_usage_dimensions(&Value::Null, &headers), []);
+}
+
+/// A header of ours is read under both names, whichever the config has, and neither goes upstream.
+#[test]
+fn a_dimension_header_of_ours_may_come_under_the_new_and_the_old_name() {
+    let project = |key: &str| vec![Dimension { name: "project".into(), key: key.into() }];
+    for configured in ["x-teamclaude-project", "X-TeamRouter-Project"] {
+        let proxy = json!({"usageDimensions": [{"name": "project", "header": configured}]});
+        let of = |headers: &[(&str, &str)]| resolve_usage_dimensions(&proxy, &headers.iter().copied().collect());
+        assert_eq!(of(&[("x-teamclaude-project", "old")]), project("old"));
+        assert_eq!(of(&[("x-teamrouter-project", "new")]), project("new"));
+        assert_eq!(of(&[("x-teamclaude-project", "old"), ("x-teamrouter-project", "new")]), project("new"));
+        assert_eq!(of(&[("x-project", "other")]), []);
+        let names: Vec<String> = usage_dimension_header_names(&proxy).into_iter().collect();
+        assert_eq!(names, ["x-teamrouter-project", "x-teamclaude-project"]);
+    }
+    let own = json!({"usageDimensions": [{"name": "p", "header": "x-my-teamclaude-project"}]});
+    assert_eq!(usage_dimension_header_names(&own).into_iter().collect::<Vec<_>>(), ["x-my-teamclaude-project"]);
 }
 
 // js: client-usage.test.js:311

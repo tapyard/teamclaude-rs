@@ -133,7 +133,7 @@ impl CredentialSync {
         let name = shown(account);
         if !force && !is_token_expired(account.borrow().expires_at) {
             self.log(format!(
-                "[TeamClaude] Account \"{name}\": another install is renewing its token; keeping the current one until then"
+                "[TeamRouter] Account \"{name}\": another install is renewing its token; keeping the current one until then"
             ));
             return Round::Done(None);
         }
@@ -145,14 +145,14 @@ impl CredentialSync {
             self.remember(&read);
             if let Some(blob) = read.blob.as_ref().filter(|_| self.held_elsewhere(&read, account)) {
                 self.log(format!(
-                    "[TeamClaude] Account \"{name}\": renewed on {} while this install waited",
+                    "[TeamRouter] Account \"{name}\": renewed on {} while this install waited",
                     writer_of(blob)
                 ));
                 return Round::Done(Some(Tokens::of(blob)));
             }
         }
         self.log(format!(
-            "[TeamClaude] Account \"{name}\": the lock holder stored no renewal in {}s; trying the lock again",
+            "[TeamRouter] Account \"{name}\": the lock holder stored no renewal in {}s; trying the lock again",
             LOCKED_WAIT_MS / 1000.0
         ));
         Round::Again
@@ -175,7 +175,7 @@ impl CredentialSync {
         if let Some(blob) = blob.filter(|_| current.deleted_at.is_none() && self.held_elsewhere(&current, account)) {
             self.unlock(row, lease_end).await;
             self.log(format!(
-                "[TeamClaude] Account \"{name}\": already renewed on {}; taking that token",
+                "[TeamRouter] Account \"{name}\": already renewed on {}; taking that token",
                 writer_of(blob)
             ));
             return Ok(Round::Done(Some(Tokens::of(blob))));
@@ -185,7 +185,7 @@ impl CredentialSync {
             // The lock call itself ate the lease.
             self.unlock(row, lease_end).await;
             self.log(format!(
-                "[TeamClaude] Account \"{name}\": the callback.net lock took too long to answer; trying it again"
+                "[TeamRouter] Account \"{name}\": the callback.net lock took too long to answer; trying it again"
             ));
             return Ok(Round::Again);
         }
@@ -210,7 +210,7 @@ impl CredentialSync {
         let mut stored = locked;
         if self.now() > lease_end {
             self.log(format!(
-                "[TeamClaude] Account \"{name}\": the renewal outlasted the callback.net lock ({LOCK_TIMEOUT_S}s)"
+                "[TeamRouter] Account \"{name}\": the renewal outlasted the callback.net lock ({LOCK_TIMEOUT_S}s)"
             ));
             // The lock may be another install's by now, and a removal takes it to write its tombstone. Unreadable, the
             // row is written as the lock returned it.
@@ -222,14 +222,14 @@ impl CredentialSync {
         if stored.deleted_at.is_some() {
             // This request still gets its token; the pass takes the account out.
             self.log(format!(
-                "[TeamClaude] Account \"{name}\" was removed on another install; renewed this once, removing it here"
+                "[TeamRouter] Account \"{name}\" was removed on another install; renewed this once, removing it here"
             ));
             self.sync("tombstone");
             return;
         }
         if let Err(err) = self.patch(&stored, &account.with(described), tokens, false).await {
             self.log(format!(
-                "[TeamClaude] callback.net: could not store the renewed token for \"{name}\": {}",
+                "[TeamRouter] callback.net: could not store the renewed token for \"{name}\": {}",
                 said(&err, 120)
             ));
         }
@@ -279,11 +279,11 @@ impl CredentialSync {
     fn stand_down(&self, account: &AccountRef, force: bool, why: &str) -> Result<Option<Tokens>> {
         let name = shown(account);
         if !force && !is_token_expired(account.borrow().expires_at) {
-            self.log(format!("[TeamClaude] Account \"{name}\": not renewing, {why}; keeping the current token"));
+            self.log(format!("[TeamRouter] Account \"{name}\": not renewing, {why}; keeping the current token"));
             return Ok(None);
         }
         self.log(format!(
-            "[TeamClaude] Account \"{name}\": not renewing, {why}; it waits for the lock (`teamclaude callback logout` renews without one)"
+            "[TeamRouter] Account \"{name}\": not renewing, {why}; it waits for the lock (`teamrouter callback logout` renews without one)"
         ));
         Err(Error::coded(LOCK_UNAVAILABLE, format!("not renewed without the callback.net lock: {why}")))
     }

@@ -526,7 +526,7 @@ impl Server {
                 // Out of descriptors, or a connection that died in the queue: neither ends the server.
                 Err(err) => {
                     if !matches!(errno_code(&err), "ECONNABORTED" | "EINTR") {
-                        crate::console_error!("[TeamClaude] Server error: accept {}", errno_code(&err));
+                        crate::console_error!("[TeamRouter] Server error: accept {}", errno_code(&err));
                         clock::sleep(100.0).await;
                     }
                 }
@@ -962,7 +962,7 @@ impl Framing {
         let mut map = headers.to_map().unwrap_or_else(|err| {
             // Node throws from writeHead here; the values the program sets itself are all valid, and those relayed
             // came out of a parser.
-            crate::console_error!("[TeamClaude] response header dropped: {}", err.message);
+            crate::console_error!("[TeamRouter] response header dropped: {}", err.message);
             HeaderMap::new()
         });
         if !map.contains_key("date") {

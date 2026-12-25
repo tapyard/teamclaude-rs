@@ -1,4 +1,4 @@
-//! `teamclaude server` as a process: what a reload changes, what is kept over a restart, how it starts and stops, and
+//! `teamrouter server` as a process: what a reload changes, what is kept over a restart, how it starts and stops, and
 //! the services behind it. One program, so that the library is linked once.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -13,7 +13,7 @@ mod state;
 
 use serde_json::{Value, json};
 use support::{RawResponse, ServerProcess, SpawnOptions, TempDir, eventually, get, post, spawn_server};
-use teamclaude::js;
+use teamrouter::js;
 
 /// A server with this config; `upstreamProxy` is off, so that nothing of the machine's is used.
 async fn serve(config: Value) -> ServerProcess {
@@ -43,7 +43,7 @@ fn api_key(name: &str, key: &str) -> Value {
 /// A Claude login that is not due for renewal; its token is `t-<name>`.
 fn oauth(name: &str) -> Value {
     json!({"name": name, "type": "oauth", "accessToken": format!("t-{name}"), "refreshToken": "r",
-        "expiresAt": teamclaude::clock::now_ms() + 3_600_000.0})
+        "expiresAt": teamrouter::clock::now_ms() + 3_600_000.0})
 }
 
 /// The config file as it is now.
@@ -59,7 +59,7 @@ fn edit(server: &ServerProcess, change: impl FnOnce(&mut Value)) {
 }
 
 async fn reload(server: &ServerProcess) -> Value {
-    let answer = post(server.port, "/teamclaude/reload", &[], &json!({})).await;
+    let answer = post(server.port, "/teamrouter/reload", &[], &json!({})).await;
     assert_eq!(answer.status, 200, "{}", answer.text());
     answer.json()
 }
@@ -70,7 +70,7 @@ async fn edit_and_reload(server: &ServerProcess, change: impl FnOnce(&mut Value)
 }
 
 async fn status(server: &ServerProcess) -> Value {
-    let answer = get(server.port, "/teamclaude/status", &[]).await;
+    let answer = get(server.port, "/teamrouter/status", &[]).await;
     assert_eq!(answer.status, 200);
     answer.json()
 }

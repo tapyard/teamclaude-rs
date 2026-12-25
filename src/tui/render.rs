@@ -194,7 +194,7 @@ impl Tui {
     }
 
     fn header(&self, width: usize) -> String {
-        let left = bold(" TeamClaude");
+        let left = bold(" TeamRouter");
         let port = Some(self.setting("proxy")["port"].clone())
             .filter(js::truthy)
             .map_or_else(|| "3456".into(), |p| js::string_of(&p));

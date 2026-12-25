@@ -99,23 +99,23 @@ fn check_client_keys(list: &Value) {
         let name = entry["name"].as_str().map_or("", js::trim);
         if name.is_empty() || !truthy(&entry["key"]) {
             console_error!(
-                "[TeamClaude] proxy.clientKeys: an entry without a name and a key is ignored (usage is attributed by name)"
+                "[TeamRouter] proxy.clientKeys: an entry without a name and a key is ignored (usage is attributed by name)"
             );
         } else {
             if !known_scope(entry.get("scope")) {
                 console_error!(
-                    "[TeamClaude] proxy.clientKeys: \"{name}\" has an unrecognised scope and is treated as inference-only; use \"inference\", \"full\", or leave scope out"
+                    "[TeamRouter] proxy.clientKeys: \"{name}\" has an unrecognised scope and is treated as inference-only; use \"inference\", \"full\", or leave scope out"
                 );
             }
             if weekly_limit_for(entry) == Some(WeeklyLimit::Invalid) {
                 console_error!(
-                    "[TeamClaude] proxy.clientKeys: \"{}\" has a weeklyUsd that is not a number of at least 0.01, so its requests to the pool are refused; set a number, or leave weeklyUsd out for no limit",
+                    "[TeamRouter] proxy.clientKeys: \"{}\" has a weeklyUsd that is not a number of at least 0.01, so its requests to the pool are refused; set a number, or leave weeklyUsd out for no limit",
                     safe_line(name, 64)
                 );
             }
             if seen.contains(name) {
                 console_error!(
-                    "[TeamClaude] proxy.clientKeys: duplicate name \"{name}\" — its keys share one usage counter"
+                    "[TeamRouter] proxy.clientKeys: duplicate name \"{name}\" — its keys share one usage counter"
                 );
             }
         }

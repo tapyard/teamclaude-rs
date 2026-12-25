@@ -50,7 +50,7 @@ pub fn storm_ramp_settings(raw: &Value) -> StormRamp {
     let shown = |v: &Value| if v.is_string() || is_object(v) { stringify(v) } else { js::string_of(v) };
     let Some(fields) = raw.as_object() else {
         console_log!(
-            "[TeamClaude] stormRamp: ignoring {} — it must be an object, such as {{\"enabled\": false}}; storm control keeps its defaults",
+            "[TeamRouter] stormRamp: ignoring {} — it must be an object, such as {{\"enabled\": false}}; storm control keeps its defaults",
             safe_line(&shown(raw), 40)
         );
         return ramp;
@@ -98,7 +98,7 @@ pub fn storm_ramp_settings(raw: &Value) -> StormRamp {
     }
     said.extend(not_boolean);
     if !said.is_empty() {
-        console_log!("[TeamClaude] stormRamp: {}", safe_line(&said.join("; "), 300));
+        console_log!("[TeamRouter] stormRamp: {}", safe_line(&said.join("; "), 300));
     }
     ramp
 }

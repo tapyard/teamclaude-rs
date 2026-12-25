@@ -352,9 +352,9 @@ async fn the_interval_probes_at_once_when_turned_on_and_then_by_the_timer() {
     assert_eq!(
         printed.lines(),
         [
-            "[TeamClaude] Quota probe enabled (every 60s)",
-            "[TeamClaude] Quota probe enabled (every 120s)",
-            "[TeamClaude] Quota probe disabled",
+            "[TeamRouter] Quota probe enabled (every 60s)",
+            "[TeamRouter] Quota probe enabled (every 120s)",
+            "[TeamRouter] Quota probe disabled",
         ]
     );
 }
@@ -450,5 +450,5 @@ async fn a_notice_goes_to_the_console_in_force_then() {
     prober.reschedule(3_600_000.0);
     replace(previous);
     prober.stop();
-    assert_eq!(*seen.borrow(), ["[TeamClaude] Quota probe enabled (every 3600s)"]);
+    assert_eq!(*seen.borrow(), ["[TeamRouter] Quota probe enabled (every 3600s)"]);
 }

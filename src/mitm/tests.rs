@@ -986,7 +986,7 @@ async fn a_host_the_leaf_names_is_intercepted_also_after_it_was_gone() {
 async fn a_host_a_reload_adds_is_intercepted_when_the_leaf_names_it() {
     let real = stand_in().await;
     let scene = scene(&[CHATGPT]);
-    // From an earlier start that had a Codex account; or made by `teamclaude env` after the reload, since the server
+    // From an earlier start that had a Codex account; or made by `teamrouter env` after the reload, since the server
     // reads its leaf at the first intercepted CONNECT.
     for stored_first in [true, false] {
         let ours = chain(&BOTH);

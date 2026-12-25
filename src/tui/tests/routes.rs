@@ -460,7 +460,7 @@ fn row_of(lines: &[String], name: &str) -> usize {
     lines.iter().position(|l| l.contains(name)).unwrap()
 }
 
-const RELOGIN: &str = "needs a re-login: upstream rejected its refresh token (400) — run: teamclaude login";
+const RELOGIN: &str = "needs a re-login: upstream rejected its refresh token (400) — run: teamrouter login";
 
 // js: tui-error-reason.test.js:57
 #[tokio::test(flavor = "local")]
@@ -482,7 +482,7 @@ fn a_token_refused_with_nothing_to_refresh_reads_re_login() {
     let lines = listed(&screen(am), 140);
     assert!(lines[0].contains("re-login"));
     assert!(
-        lines[1].contains("upstream rejected its token (401) and it has no refresh token — run: teamclaude login"),
+        lines[1].contains("upstream rejected its token (401) and it has no refresh token — run: teamrouter login"),
         "{lines:#?}"
     );
 }
@@ -503,7 +503,7 @@ async fn attach_mode_reads_the_code_off_the_status_payload() {
     assert!(lines[0].contains("on hold"));
     assert!(
         lines[1].contains(
-            "refused by upstream: upstream rejected its refresh token (400) — once resolved, run: teamclaude login"
+            "refused by upstream: upstream rejected its refresh token (400) — once resolved, run: teamrouter login"
         ),
         "{lines:#?}"
     );
@@ -520,13 +520,13 @@ async fn attach_mode_reads_the_code_off_the_status_payload() {
 async fn a_malformed_reason_off_the_wire_neither_panics_nor_reaches_the_terminal_raw() {
     let mut status = dead_and_fine().await.get_status(false);
     status["accounts"][0]["errorReason"] = json!({"code": "refresh_rejected", "detail": {"toString": null},
-        "remedy": "teamclaude login\x1b[2J"});
+        "remedy": "teamrouter login\x1b[2J"});
     let s = attached(&status);
     let rows = s.am.rows();
     let layout = s.list_layout(&rows, &[0, 1], 140, None, false);
     let why = s.row_lines(&s.ui.borrow(), &rows, 0, &layout, &Default::default()).remove(1);
     assert!(!why.contains("\x1b[2J"));
-    assert!(plain(&why).contains("run: teamclaude login"));
+    assert!(plain(&why).contains("run: teamrouter login"));
 }
 
 // js: tui-error-reason.test.js:110

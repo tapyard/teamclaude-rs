@@ -73,7 +73,7 @@ pub fn is_remote_session() -> bool {
 }
 
 /// `is_remote_session` over another environment: an SSH session, or a Linux box without a display server.
-/// `TEAMCLAUDE_REMOTE` settles it (`1` or `0`) where the environment is an older one, as inside tmux. Nothing rests on
+/// `TEAMROUTER_REMOTE` settles it (`1` or `0`) where the environment is an older one, as inside tmux. Nothing rests on
 /// the answer alone: it decides whether a browser is worth opening, and a paste is taken either way.
 pub fn is_remote_session_in(get: &dyn Fn(&str) -> Option<String>, platform: &str) -> bool {
     match env_var_in("REMOTE", get).as_deref() {

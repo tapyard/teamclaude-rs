@@ -55,7 +55,7 @@ pub fn local_source(source: &str) -> Result<String> {
         let shown = path.display();
         return Err(Error::new(format!(
             "{shown} is a file, not a Git repository. For a bundle, make a repository of it and install from that:\n  \
-             git clone --mirror {shown} /srv/teamclaude.git\n  teamclaude deploy install /srv/teamclaude.git --ref <ref>"
+             git clone --mirror {shown} /srv/teamclaude.git\n  teamrouter deploy install /srv/teamclaude.git --ref <ref>"
         )));
     }
     if !source.starts_with('/') {

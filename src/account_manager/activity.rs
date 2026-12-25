@@ -219,7 +219,7 @@ impl AccountManager {
         });
         if recovered {
             console_log!(
-                "[TeamClaude] Account \"{}\" re-enabled — clearing error state",
+                "[TeamRouter] Account \"{}\" re-enabled — clearing error state",
                 safe_line(&account.name(), 64)
             );
         }

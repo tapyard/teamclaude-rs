@@ -61,7 +61,7 @@ async fn a_403_about_our_credential_reaches_the_client_as_a_proxy_error() {
     assert_eq!(response.status, 502);
     assert_eq!(response.json()["error"]["type"], "proxy_error");
     let message = response.json()["error"]["message"].as_str().unwrap().to_string();
-    assert!(message.contains("account \"a\"") && message.contains("teamclaude login"), "{message}");
+    assert!(message.contains("account \"a\"") && message.contains("teamrouter login"), "{message}");
     assert_eq!(upstream.requests().len(), 1);
 }
 
@@ -380,7 +380,7 @@ async fn with_every_organization_denied_the_policy_is_named_and_no_login() {
         ] {
             assert!(message.contains(part), "{part}: {message}");
         }
-        assert!(!message.contains("teamclaude login") && !message.contains("\"off\""), "{message}");
+        assert!(!message.contains("teamrouter login") && !message.contains("\"off\""), "{message}");
         assert_eq!(seen(&upstream), ["t-a", "t-b"]);
     }
 }
@@ -437,7 +437,7 @@ async fn a_verification_hold_names_the_portal_and_no_login() {
     let (status, message) = proxy.outcome().await;
     assert_eq!(status, 502);
     assert!(message.contains("identity verification") && message.contains(PORTAL), "{message}");
-    assert!(!message.contains("teamclaude login"), "{message}");
+    assert!(!message.contains("teamrouter login"), "{message}");
     assert_eq!(account(&pool, 0).borrow().entitlement_denied_until, None);
 }
 
@@ -460,7 +460,7 @@ async fn the_message_describes_the_refused_account_and_not_its_namesake() {
     assert_eq!(status, 502, "{message}");
     assert_eq!(
         message,
-        "Upstream refused the credential for account \"a\" (403). Check the account, then re-add it with: teamclaude login"
+        "Upstream refused the credential for account \"a\" (403). Check the account, then re-add it with: teamrouter login"
     );
     assert_eq!(seen(&upstream), ["tb"]);
 }

@@ -18,7 +18,7 @@ const MAX_ATTEMPTS: usize = 10;
 
 /// The program under test.
 pub fn program() -> PathBuf {
-    match option_env!("CARGO_BIN_EXE_teamclaude") {
+    match option_env!("CARGO_BIN_EXE_teamrouter") {
         Some(path) => path.into(),
         None => panic!("only tests under tests/ can run the program"),
     }
@@ -108,12 +108,12 @@ impl ServerProcess {
     }
 }
 
-/// `/teamclaude/status` of a server on `port`, when something answers 200 there.
+/// `/teamrouter/status` of a server on `port`, when something answers 200 there.
 async fn status(port: u16) -> Option<Value> {
     if tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_err() {
         return None;
     }
-    let answer = tokio::time::timeout(Duration::from_secs(2), raw::send(port, "GET", "/teamclaude/status", &[], b""));
+    let answer = tokio::time::timeout(Duration::from_secs(2), raw::send(port, "GET", "/teamrouter/status", &[], b""));
     let response = answer.await.ok().flatten()?;
     (response.status == 200).then(|| response.json())
 }
@@ -136,7 +136,7 @@ pub async fn spawn_server_in(dir: TempDir, build: impl Fn(u16) -> Value, options
             config["proxy"] = json!({});
         }
         config["proxy"]["port"] = json!(port);
-        dir.write("config.json", teamclaude::js::stringify(&config));
+        dir.write("config.json", teamrouter::js::stringify(&config));
 
         let mut child = command(&dir)
             .args(["server", "--headless"])

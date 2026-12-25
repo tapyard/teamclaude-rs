@@ -336,7 +336,7 @@ async fn a_notice_goes_to_the_console_in_force_then() {
     warmer.reschedule_schedule(Some(json!({"resetTime": "16:30", "timezone": "Europe/Moscow"}))).unwrap();
     replace(previous);
     warmer.stop();
-    assert!(seen.borrow()[0].starts_with("[TeamClaude] Keep-warm scheduled for "), "{seen:?}");
+    assert!(seen.borrow()[0].starts_with("[TeamRouter] Keep-warm scheduled for "), "{seen:?}");
 }
 
 // js: warmer.test.js:144

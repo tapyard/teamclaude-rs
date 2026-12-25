@@ -1,4 +1,4 @@
-//! `teamclaude attach`: the TUI over a running server (`src/tui-remote.js`).
+//! `teamrouter attach`: the TUI over a running server (`src/tui-remote.js`).
 //!
 //! The renderer is the one the in-process TUI uses; only its data comes from a status snapshot polled over the control
 //! plane instead of a live `AccountManager`. What needs the TUI itself sits behind `AttachView`; building the TUI
@@ -12,12 +12,13 @@ use serde_json::{Map, Value, json};
 
 use crate::api_credit::sanitize_credit_view;
 use crate::clock::{self, Timer};
+use crate::control_client::control_fetch;
 use crate::error::{Error, Result};
 use crate::js::{self, truthy};
 use crate::model::{model_glob_matches, resolve_fleet_threshold, resolve_switch_threshold};
 use crate::provider::{Provider, provider_of};
 use crate::safe_text::safe_line;
-use crate::transport::fetch::{FetchOptions, FetchResponse, fetch};
+use crate::transport::fetch::{FetchOptions, FetchResponse};
 
 const DEFAULT_POLL_MS: f64 = 1000.0;
 const DEFAULT_TIMEOUT_MS: f64 = 5000.0;
@@ -56,27 +57,27 @@ impl RemoteControl {
         Self { port, api_key, host: "127.0.0.1".into(), timeout_ms: Cell::new(None) }
     }
 
-    /// The status payload, the one `teamclaude status` renders.
+    /// The status payload, the one `teamrouter status` renders.
     pub async fn status(&self) -> Result<Value> {
-        let payload = self.call("GET", "/teamclaude/status", None).await?;
+        let payload = self.call("GET", "/status", None).await?;
         // A status reply always carries an accounts array. Anything else is not this control plane, and "connected
         // with no accounts" would diagnose the wrong problem.
         if !payload["accounts"].is_array() {
-            return Err(Error::new("unexpected reply — this is not a teamclaude status endpoint"));
+            return Err(Error::new("unexpected reply — this is not a teamrouter status endpoint"));
         }
         Ok(payload)
     }
 
     /// Re-read the config and refresh credentials on the running server.
     pub async fn reload(&self) -> Result<Value> {
-        self.action("POST", "/teamclaude/reload", None).await
+        self.action("POST", "/reload", None).await
     }
 
     /// Make the running server prefer `name`. An account it cannot resolve and a server without the endpoint both
     /// answer 404; the control plane's own `ok: false` with a reason tells them apart.
     pub async fn switch_account(&self, name: &str) -> Result<Value> {
         let body = json!({"account": name});
-        match self.action("POST", "/teamclaude/switch", Some(&body)).await {
+        match self.action("POST", "/switch", Some(&body)).await {
             Err(err) if !err.answered && matches!(err.status, Some(404 | 501)) => {
                 Err(Error::new("this server does not support switching accounts"))
             }
@@ -86,15 +87,15 @@ impl RemoteControl {
 
     /// A call that changes something. Only `ok: true` confirms it: another service on the port may well 200 an
     /// unknown POST.
-    async fn action(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value> {
-        let payload = self.call(method, path, body).await?;
+    async fn action(&self, method: &str, route: &str, body: Option<&Value>) -> Result<Value> {
+        let payload = self.call(method, route, body).await?;
         if payload["ok"] != true {
-            return Err(Error::new("unexpected reply — this is not a teamclaude control endpoint"));
+            return Err(Error::new("unexpected reply — this is not a teamrouter control endpoint"));
         }
         Ok(payload)
     }
 
-    async fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value> {
+    async fn call(&self, method: &str, route: &str, body: Option<&Value>) -> Result<Value> {
         let deadline = self.timeout_ms.get().unwrap_or(DEFAULT_TIMEOUT_MS);
         let mut options = FetchOptions { method: method.into(), ..FetchOptions::default() };
         if let Some(key) = self.api_key.as_deref().filter(|k| !k.is_empty()) {
@@ -105,8 +106,8 @@ impl RemoteControl {
             options.body = Some(js::stringify(body).into());
         }
         // A socket that is open but silent would otherwise hold the call for minutes under a live marker.
-        let url = format!("http://{}:{}{path}", self.host, self.port);
-        let response = match fetch(&url, options.with_timeout(deadline)).await {
+        let base = format!("http://{}:{}", self.host, self.port);
+        let response = match control_fetch(&base, route, options.with_timeout(deadline)).await {
             Ok(response) => response,
             Err(err) if err.name == "TimeoutError" || err.name == "AbortError" => {
                 return Err(Error::new(format!("no reply within {}ms", js::to_string(deadline))));
@@ -126,7 +127,7 @@ impl RemoteControl {
             // A server exempts loopback clients from the key, so a 401 from there cannot be about the key.
             let auth = !answered && (status == 401 || status == 403);
             let message = if auth && LOOPBACK_HOSTS.contains(&self.host.as_str()) {
-                format!("something other than teamclaude is answering on port {} (HTTP {status})", self.port)
+                format!("something other than teamrouter is answering on port {} (HTTP {status})", self.port)
             } else if auth {
                 format!("the server rejected the proxy API key (HTTP {status})")
             } else if answered {

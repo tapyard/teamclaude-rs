@@ -1,6 +1,6 @@
 # Local AI
 
-TeamClaude can run models on your own machine through a managed instance of [oxinfer](https://github.com/KarpelesLab/oxinfer). When the `localAI` block is enabled, TeamClaude downloads oxinfer (or uses one you installed), launches it on a loopback port, routes the requests you choose to it, and stops it when the server stops. The same instance also serves image generation, speech and embeddings, through TeamClaude's own port and its MCP endpoint.
+TeamRouter can run models on your own machine through a managed instance of [oxinfer](https://github.com/KarpelesLab/oxinfer). When the `localAI` block is enabled, TeamRouter downloads oxinfer (or uses one you installed), launches it on a loopback port, routes the requests you choose to it, and stops it when the server stops. The same instance also serves image generation, speech and embeddings, through TeamRouter's own port and its MCP endpoint.
 
 Nothing reaches the local instance unless you send it there. A request for a Claude model keeps going to your Claude accounts, whatever state they are in.
 
@@ -39,7 +39,7 @@ claude --model local-qwen
 
 That session is served by Qwen on your machine; every other session keeps using `primary-max`. The model name the client sends (`local-qwen`) is renamed by the account's `modelMap` to the id oxinfer knows it by (`qwen`). oxinfer does not know Claude model names, so a name it is sent must be one of `localAI.models`, through `modelMap` or as it is.
 
-The local account has no key and no `upstream` in the config: TeamClaude fills both in each time it launches oxinfer.
+The local account has no key and no `upstream` in the config: TeamRouter fills both in each time it launches oxinfer.
 
 `stripRequestFields: ["tools.advisor"]` drops Claude Code's advisor tool, which a local model cannot run (see [`stripRequestFields`](configuration.md#fields)).
 
@@ -51,7 +51,7 @@ The local account serves:
 - a model a [route](routing.md#model-routes) sends to it by name: `{ "name": "local", "match": ["qwen*"], "accounts": ["local"] }` serves `claude --model qwen3` locally, the name passed as it is;
 - a request [pinned](routing.md#pin-a-session-to-one-account) to it.
 
-Nothing else. A request for a model it does not map, a request that names no model, and a request for a Claude model while every Claude account is spent are never sent to it, whatever its `priority`. A route that matches a model and lists other accounts wins over the `modelMap`. `teamclaude status` shows the account as unavailable with "local AI: serves only the models its modelMap or a route sends it", which is its resting state.
+Nothing else. A request for a model it does not map, a request that names no model, and a request for a Claude model while every Claude account is spent are never sent to it, whatever its `priority`. A route that matches a model and lists other accounts wins over the `modelMap`. `teamrouter status` shows the account as unavailable with "local AI: serves only the models its modelMap or a route sends it", which is its resting state.
 
 When the instance cannot be started (oxinfer is missing, the download failed, it crashed and is waiting to restart), a request routed to it is answered `503` with the reason, and is not sent anywhere else.
 
@@ -68,12 +68,12 @@ When the instance cannot be started (oxinfer is missing, the download failed, it
 | `parallel` | Conversations each chat model runs at once (`--parallel`) |
 | `idleShutdownMinutes` | oxinfer exits by itself after this many minutes with no model loaded and nothing running (default `30`, a whole number of at least `1`). See [Idle shutdown](#idle-shutdown) |
 | `autoStart` | `true` (the default) starts oxinfer with the server. `false` starts it with the first request that needs it |
-| `outputDir` | Where `generate_image` saves images. Default: `images` in the local-AI directory beside the config (`~/.config/teamclaude-local-ai/images`) |
+| `outputDir` | Where `generate_image` saves images. Default: `images` in the local-AI directory beside the config (`~/.config/teamrouter-local-ai/images`) |
 | `cacheDir` | Where oxinfer keeps the models it downloads (`--cache-dir`); its default is `~/.cache/oxinfer` |
 | `download` | `true` fetches every listed model when oxinfer starts (`--download`), rather than on first use |
-| `hfToken` | A Hugging Face token, passed to oxinfer as `HF_TOKEN`, for gated repos. TeamClaude does not pass on an `HF_TOKEN` from its own environment |
+| `hfToken` | A Hugging Face token, passed to oxinfer as `HF_TOKEN`, for gated repos. TeamRouter does not pass on an `HF_TOKEN` from its own environment |
 
-Every field is checked when the config is read, and a block that does not pass is reported and leaves local AI off: the server itself still starts. A reload (`POST /teamclaude/reload`, or any `teamclaude` command that edits the config) applies a change by restarting the instance; turning `enabled` off, or removing the block, stops it.
+Every field is checked when the config is read, and a block that does not pass is reported and leaves local AI off: the server itself still starts. A reload (`POST /teamrouter/reload`, or any `teamrouter` command that edits the config) applies a change by restarting the instance; turning `enabled` off, or removing the block, stops it.
 
 ## The instance
 
@@ -81,14 +81,14 @@ oxinfer is launched as `oxinfer serve` with an argument list built only from the
 
 - on `127.0.0.1`, on a port the OS picks (`--port 0`), plain HTTP (`--no-tls`);
 - with a random key made for that launch, required of every caller (`--no-local-admin`, so a process on the same machine gets no free pass either). The key is handed over in oxinfer's environment rather than on its command line, which every user on the machine can read;
-- with no update checks (`--no-update-check`: TeamClaude decides which version runs), no models beyond `localAI.models` (`--no-auto-models`), and outside any oxinfer cluster it was once part of (`--no-cluster`);
-- with an environment of its own: `PATH`, `HOME`, the temporary and cache directories, `OXINFER_CACHE`, `CUDA_VISIBLE_DEVICES`, the key, and `HF_TOKEN` when `hfToken` is set. None of TeamClaude's own variables or secrets.
+- with no update checks (`--no-update-check`: TeamRouter decides which version runs), no models beyond `localAI.models` (`--no-auto-models`), and outside any oxinfer cluster it was once part of (`--no-cluster`);
+- with an environment of its own: `PATH`, `HOME`, the temporary and cache directories, `OXINFER_CACHE`, `CUDA_VISIBLE_DEVICES`, the key, and `HF_TOKEN` when `hfToken` is set. None of TeamRouter's own variables or secrets.
 
-TeamClaude waits for oxinfer to print the address it listens on, checks `GET /health`, and only then sends it anything. Requests go to it directly over loopback, never through `upstreamProxy`, sx.org or an account's `routing` proxy, which would carry its key off the machine. A request may wait up to 30 minutes for its response to start, since oxinfer loads a model inside the first request that names it.
+TeamRouter waits for oxinfer to print the address it listens on, checks `GET /health`, and only then sends it anything. Requests go to it directly over loopback, never through `upstreamProxy`, sx.org or an account's `routing` proxy, which would carry its key off the machine. A request may wait up to 30 minutes for its response to start, since oxinfer loads a model inside the first request that names it.
 
 ### Idle shutdown
 
-oxinfer is always started with `--idle-shutdown`: once no model has been loaded for `idleShutdownMinutes` (oxinfer unloads an unused model after 30 minutes of its own), it exits. An instance TeamClaude lost track of, because TeamClaude was killed or crashed, therefore does not run forever.
+oxinfer is always started with `--idle-shutdown`: once no model has been loaded for `idleShutdownMinutes` (oxinfer unloads an unused model after 30 minutes of its own), it exits. An instance TeamRouter lost track of, because TeamRouter was killed or crashed, therefore does not run forever.
 
 That exit is normal. Status shows it as stopped (idle), and the next request that needs the instance (a routed model, a [passthrough](#images-audio-and-embeddings) call, `generate_image`) starts it again and waits for it to be ready. `autoStart` only decides whether it is started with the server.
 
@@ -100,22 +100,22 @@ The instance stops with the server, and with a reload that changes or disables `
 
 ## Status
 
-`teamclaude status` shows a `Local AI` line, and `GET /teamclaude/status` a `localAI` object: `state` (`stopped`, `installing`, `starting`, `running`, `error`, `disabled`), `idle` (stopped by its own idle shutdown), `pid`, `port`, `version`, `digest`, `models`, `imageModel`, and `error` with the last lines of oxinfer's output while it is in error. The key is never shown.
+`teamrouter status` shows a `Local AI` line, and `GET /teamrouter/status` a `localAI` object: `state` (`stopped`, `installing`, `starting`, `running`, `error`, `disabled`), `idle` (stopped by its own idle shutdown), `pid`, `port`, `version`, `digest`, `models`, `imageModel`, and `error` with the last lines of oxinfer's output while it is in error. The key is never shown.
 
 ```bash
-teamclaude local status     # the instance as the running server sees it
-teamclaude local install    # download, verify and install now (--version 0.0.36 for another)
+teamrouter local status     # the instance as the running server sees it
+teamrouter local install    # download, verify and install now (--version 0.0.36 for another)
 ```
 
 ## Installing oxinfer
 
-Unless `binary` is set, TeamClaude installs oxinfer itself, the first time the instance starts or with `teamclaude local install`:
+Unless `binary` is set, TeamRouter installs oxinfer itself, the first time the instance starts or with `teamrouter local install`:
 
 1. The release is looked up through the GitHub API: the version `version` names, or for `"latest"` the newest published release that has this platform's build (builds are attached some minutes after a release is created).
 2. The archive for this platform (`oxinfer-vX-linux-x86_64-static.tar.gz`, `...-linux-aarch64-static.tar.gz`, `...-macos-universal.tar.gz`, `...-windows-x86_64.zip`, `...-windows-aarch64.zip`) is downloaded over https from GitHub only, every redirect included, up to 1 GiB, into a temporary directory.
 3. Its SHA-256 is compared with the `digest` GitHub recorded for the asset when it was uploaded. An asset without one is not downloaded at all, and a mismatch installs nothing.
 4. Only the `oxinfer` executable is taken from the archive. An archive with an entry that is an absolute path or climbs out with `..`, or whose executable is a link, is refused whole.
-5. It is installed as `teamclaude-local-ai/oxinfer/<version>/oxinfer` beside the config, mode 0755, with a record of the release digest and of the executable's own SHA-256. The executable is checked against that record each time it is launched, so one changed on disk is not run.
+5. It is installed as `teamrouter-local-ai/oxinfer/<version>/oxinfer` beside the config, mode 0755, with a record of the release digest and of the executable's own SHA-256. The executable is checked against that record each time it is launched, so one changed on disk is not run.
 
 Once a version is installed, a start with no network uses it. A newer release replaces the older install.
 
@@ -123,11 +123,11 @@ Once a version is installed, a start with no network uses it. A newer release re
 
 The digest check catches a corrupted or truncated download, and one altered on the way. It does **not** protect against a compromised release: GitHub computes the digest over whatever was uploaded, so a release published by someone who took over the repository or its build would carry a matching digest. oxinfer publishes no signatures to check instead.
 
-If that is not enough for you, install oxinfer yourself, from a build you checked or built, and set `localAI.binary` to it. TeamClaude then downloads nothing, and runs that executable exactly as described above.
+If that is not enough for you, install oxinfer yourself, from a build you checked or built, and set `localAI.binary` to it. TeamRouter then downloads nothing, and runs that executable exactly as described above.
 
 ## Images, audio and embeddings
 
-TeamClaude's own port serves oxinfer's other APIs, in OpenAI's shape:
+TeamRouter's own port serves oxinfer's other APIs, in OpenAI's shape:
 
 | Path | What |
 | --- | --- |
@@ -138,11 +138,11 @@ TeamClaude's own port serves oxinfer's other APIs, in OpenAI's shape:
 | `GET /v1/audio/voices?model=ID` | A speech model's voices |
 | `POST /v1/embeddings` | Embeddings |
 
-They sit behind the proxy's own authentication, exactly as `/v1/messages` does: `proxy.apiKey` or a `proxy.clientKeys` key in `x-api-key`, or a caller on this machine where [`trustLoopback`](configuration.md#fields) allows it. The request body and the headers that describe it (`Content-Type`, `Content-Length`, `Accept`) are passed on with the instance's key; your own credentials and every other header stay with TeamClaude. With local AI off they answer `503`, and nothing under these paths is ever forwarded to Anthropic.
+They sit behind the proxy's own authentication, exactly as `/v1/messages` does: `proxy.apiKey` or a `proxy.clientKeys` key in `x-api-key`, or a caller on this machine where [`trustLoopback`](configuration.md#fields) allows it. The request body and the headers that describe it (`Content-Type`, `Content-Length`, `Accept`) are passed on with the instance's key; your own credentials and every other header stay with TeamRouter. With local AI off they answer `503`, and nothing under these paths is ever forwarded to Anthropic.
 
 ```bash
 curl -s http://localhost:3456/v1/images/generations \
-  -H "x-api-key: $TEAMCLAUDE_KEY" -H 'content-type: application/json' \
+  -H "x-api-key: $TEAMROUTER_KEY" -H 'content-type: application/json' \
   -d '{"model": "flux", "prompt": "a lighthouse at dusk", "size": "1024x1024", "response_format": "b64_json"}'
 ```
 

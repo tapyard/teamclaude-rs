@@ -17,13 +17,13 @@ fn output_is_held_in_order_and_the_console_is_restored_on_release() {
     let original = console::current();
     let (stderr, written) = sink();
     let early = capture_early_console_to(stderr);
-    console_log!("[TeamClaude] Starting on account \"a\"");
-    console_error!("[TeamClaude] Refreshing token {}", "for \"a\"");
+    console_log!("[TeamRouter] Starting on account \"a\"");
+    console_error!("[TeamRouter] Refreshing token {}", "for \"a\"");
     console_warn!("careful");
     assert!(screen.lines().is_empty(), "nothing reaches the screen while held");
     assert_eq!(
         early.release(),
-        ["[TeamClaude] Starting on account \"a\"", "[TeamClaude] Refreshing token for \"a\"", "careful"]
+        ["[TeamRouter] Starting on account \"a\"", "[TeamRouter] Refreshing token for \"a\"", "careful"]
     );
     let restored = console::current();
     assert!(Rc::ptr_eq(&restored.log, &original.log));
@@ -40,9 +40,9 @@ fn a_process_that_ends_before_the_tui_gets_its_held_lines_on_stderr() {
     let _screen = console::capture();
     let (stderr, written) = sink();
     let early = capture_early_console_to(stderr);
-    console_error!("[TeamClaude] Port 3456 is already in use");
+    console_error!("[TeamRouter] Port 3456 is already in use");
     flush_held();
-    assert_eq!(*written.borrow(), ["[TeamClaude] Port 3456 is already in use\n"]);
+    assert_eq!(*written.borrow(), ["[TeamRouter] Port 3456 is already in use\n"]);
     early.flush_on_exit();
     drop(early);
     assert_eq!(written.borrow().len(), 1, "flushed once");

@@ -9,12 +9,13 @@ use super::Args;
 use super::account_ops::refused_by_server;
 use crate::claude_code_surface::{move_command, render_status_line};
 use crate::config::load_or_create_config;
+use crate::control_client::control_fetch;
 use crate::error::{Error, Result};
 use crate::safe_text::shell_word;
-use crate::transport::fetch::{FetchOptions, FetchResponse, fetch};
+use crate::transport::fetch::{FetchOptions, FetchResponse};
 use crate::{console, console_error, console_log, env, js};
 
-const PIN_USAGE: &str = "Usage: teamclaude switch --session [<id>] --to <account>   (the account is the last word, whatever it looks like; nothing else may be given)";
+const PIN_USAGE: &str = "Usage: teamrouter switch --session [<id>] --to <account>   (the account is the last word, whatever it looks like; nothing else may be given)";
 
 /// The running server as the config names it.
 struct Server {
@@ -28,22 +29,22 @@ impl Server {
         Self { port: text("port"), api_key: text("apiKey") }
     }
 
-    async fn get(&self, path: &str) -> Result<FetchResponse> {
+    async fn get(&self, route: &str) -> Result<FetchResponse> {
         let request =
             FetchOptions { headers: [("x-api-key", self.api_key.as_str())].into(), ..FetchOptions::default() };
-        fetch(&format!("http://localhost:{}{path}", self.port), request).await
+        control_fetch(&format!("http://localhost:{}", self.port), route, request).await
     }
 
-    async fn post(&self, path: &str, body: &Value) -> Result<FetchResponse> {
+    async fn post(&self, route: &str, body: &Value) -> Result<FetchResponse> {
         let mut request = FetchOptions::post_json(body);
         request.headers.set("x-api-key", self.api_key.as_str());
-        fetch(&format!("http://localhost:{}{path}", self.port), request).await
+        control_fetch(&format!("http://localhost:{}", self.port), route, request).await
     }
 
     /// Say that the server is not to be reached, and why.
     fn unreachable(&self, err: &Error) -> Error {
         console_error!("Cannot connect to proxy at localhost:{}", self.port);
-        console_error!("Is the server running? Start with: teamclaude server");
+        console_error!("Is the server running? Start with: teamrouter server");
         if !err.message.is_empty() {
             console_error!("Details: {}", err.message);
         }
@@ -62,7 +63,7 @@ pub async fn switch_command(args: &Args) -> Result<i32> {
     }
 
     let Some(name) = name else { return list_accounts(&server).await };
-    let response = match server.post("/teamclaude/switch", &json!({"account": name})).await {
+    let response = match server.post("/switch", &json!({"account": name})).await {
         Ok(response) => response,
         Err(err) => return Err(server.unreachable(&err)),
     };
@@ -85,7 +86,7 @@ pub async fn switch_command(args: &Args) -> Result<i32> {
     // Run from inside a Claude Code session, this is easy to mistake for moving just that session.
     if env::var("CLAUDE_CODE_SESSION_ID").is_some_and(|id| !id.is_empty()) {
         console_log!(
-            "This moved every session that is not pinned. To move only this one: teamclaude switch --session --to {}",
+            "This moved every session that is not pinned. To move only this one: teamrouter switch --session --to {}",
             shell_word(name)
         );
     }
@@ -102,7 +103,7 @@ fn reason(data: &Value) -> String {
 }
 
 async fn list_accounts(server: &Server) -> Result<i32> {
-    let response = match server.get("/teamclaude/status").await {
+    let response = match server.get("/status").await {
         Ok(response) => response,
         Err(err) => return Err(server.unreachable(&err)),
     };
@@ -112,7 +113,7 @@ async fn list_accounts(server: &Server) -> Result<i32> {
     let data = if response.ok() { response.json().await.ok() } else { None };
     let Some((data, accounts)) = data.as_ref().and_then(|d| Some((d, d["accounts"].as_array()?))) else {
         console_error!("Unexpected reply from localhost:{} (HTTP {status}) — no account list in it.", server.port);
-        console_error!("Something is listening there, but it does not answer like this teamclaude version.");
+        console_error!("Something is listening there, but it does not answer like this teamrouter version.");
         return Ok(1);
     };
     if accounts.is_empty() {
@@ -131,11 +132,11 @@ async fn list_accounts(server: &Server) -> Result<i32> {
         let state = state.map(|s| format!("  ({s})")).unwrap_or_default();
         console_log!("{current} {}{state}", shown(account, "name"));
     }
-    console_log!("\nSwitch with: teamclaude switch <name>");
+    console_log!("\nSwitch with: teamrouter switch <name>");
     Ok(0)
 }
 
-/// `teamclaude switch <account> --session [<id>]`: hold one client session on an account, leaving the rest of the
+/// `teamrouter switch <account> --session [<id>]`: hold one client session on an account, leaving the rest of the
 /// fleet alone. `--session [<id>] --to <account>` does the same with the account last. `--clear` drops the pin,
 /// `--stay` declines the move advice, and no account prints that advice. The id defaults to
 /// $CLAUDE_CODE_SESSION_ID, which Claude Code exports to the commands it runs.
@@ -183,7 +184,7 @@ async fn switch_session(args: &Args, server: &Server, positional: Option<&str>) 
     let decline = before_to.contains(&"--stay");
     if decline && (clear || name.is_some()) {
         console_error!(
-            "Usage: teamclaude switch --session [<id>] --stay   (--stay keeps the session where it is, so it takes no account and no --clear)"
+            "Usage: teamrouter switch --session [<id>] --stay   (--stay keeps the session where it is, so it takes no account and no --clear)"
         );
         return Ok(1);
     }
@@ -191,12 +192,12 @@ async fn switch_session(args: &Args, server: &Server, positional: Option<&str>) 
     if !clear && name.is_none() && !decline {
         return session_advice_report(args, server, &session_id).await;
     }
-    let (path, body) = if decline {
-        ("/teamclaude/session-advice/decline", json!({"sessionId": session_id}))
+    let (route, body) = if decline {
+        ("/session-advice/decline", json!({"sessionId": session_id}))
     } else {
-        ("/teamclaude/session-pin", json!({"sessionId": session_id, "account": name.filter(|_| !clear)}))
+        ("/session-pin", json!({"sessionId": session_id, "account": name.filter(|_| !clear)}))
     };
-    let response = match server.post(path, &body).await {
+    let response = match server.post(route, &body).await {
         Ok(response) => response,
         Err(err) => return Err(server.unreachable(&err)),
     };
@@ -234,17 +235,17 @@ async fn switch_session(args: &Args, server: &Server, positional: Option<&str>) 
     // one this session sends the proxy, or the session may not go through the proxy at all.
     if data["seen"] == false {
         console_error!(
-            "Warning: the proxy has not seen a request from session {short} in the last hour. The pin applies once one arrives; if this session does not run through teamclaude, or sends a different session id, it never will."
+            "Warning: the proxy has not seen a request from session {short} in the last hour. The pin applies once one arrives; if this session does not run through teamrouter, or sends a different session id, it never will."
         );
     }
     Ok(0)
 }
 
-/// `teamclaude switch --session [<id>]` with no account: the session's account, each account's weekly usage and the
+/// `teamrouter switch --session [<id>]` with no account: the session's account, each account's weekly usage and the
 /// server's move advice (`--json`: raw).
 async fn session_advice_report(args: &Args, server: &Server, session_id: &str) -> Result<i32> {
-    let path = format!("/teamclaude/session-advice?session={}", js::string::encode_uri_component(session_id));
-    let response = match server.get(&path).await {
+    let route = format!("/session-advice?session={}", js::string::encode_uri_component(session_id));
+    let response = match server.get(&route).await {
         Ok(response) => response,
         Err(err) => return Err(server.unreachable(&err)),
     };
@@ -264,7 +265,7 @@ async fn session_advice_report(args: &Args, server: &Server, session_id: &str) -
         console::write_stdout(&format!("{}\n", js::stringify_indent(&advice, 2)));
         return Ok(0);
     }
-    let quota = match server.get("/teamclaude/quota").await {
+    let quota = match server.get("/quota").await {
         Ok(response) if response.ok() => response.json().await.unwrap_or_default(),
         Ok(_) => Value::Null,
         Err(err) => return Err(server.unreachable(&err)),

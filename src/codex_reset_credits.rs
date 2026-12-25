@@ -535,7 +535,7 @@ impl ResetCreditRedeemer {
         });
         if !repeated {
             let name = safe_line(&account.name(), 64);
-            self.log(&format!("[TeamClaude] Codex rate-limit reset on \"{name}\" skipped — {reason}"));
+            self.log(&format!("[TeamRouter] Codex rate-limit reset on \"{name}\" skipped — {reason}"));
         }
     }
 
@@ -813,7 +813,7 @@ impl ResetCreditRedeemer {
             // Declined like any attempt that spent nothing: a cooldown, and no key minted for a request never made.
             let why = fresh.err().unwrap_or_else(|| "ran out of the redeem budget".into());
             self.cool(account, now + RETRY_COOLDOWN_MS);
-            self.log(&format!("[TeamClaude] Codex rate-limit reset on \"{name}\" stopped before redeeming — {why}"));
+            self.log(&format!("[TeamRouter] Codex rate-limit reset on \"{name}\" stopped before redeeming — {why}"));
             return RedeemResult::no(why);
         }
         // Removed while the attempt read it: a credit spent there serves nothing.
@@ -860,7 +860,7 @@ impl ResetCreditRedeemer {
             id
         });
         self.log(&format!(
-            "[TeamClaude] {} a free Codex rate-limit reset on \"{name}\" — {reason}",
+            "[TeamRouter] {} a free Codex rate-limit reset on \"{name}\" — {reason}",
             if manual { "Manually redeeming" } else { "Redeeming" }
         ));
         let consume_fn = self.consume_fn.borrow().clone();
@@ -889,7 +889,7 @@ impl ResetCreditRedeemer {
                 self.cool(&account, now + RETRY_COOLDOWN_MS);
                 self.hold_fleet(now + RETRY_COOLDOWN_MS);
                 self.log(&format!(
-                    "[TeamClaude] {action} failed on \"{name}\" — {}; it may still have been spent, so the pool holds off",
+                    "[TeamRouter] {action} failed on \"{name}\" — {}; it may still have been spent, so the pool holds off",
                     safe_line(&error, 120)
                 ));
                 let reason = format!("redeem failed ({error}); it may still have been spent");
@@ -919,7 +919,7 @@ impl ResetCreditRedeemer {
             }
             let windows = verdict.windows_reset;
             self.log(&format!(
-                "[TeamClaude] {} a free Codex rate-limit reset on \"{name}\" — {} window(s) reset ({})",
+                "[TeamRouter] {} a free Codex rate-limit reset on \"{name}\" — {} window(s) reset ({})",
                 if manual { "Manually redeemed" } else { "Redeemed" },
                 js::to_string(windows),
                 code.as_deref().unwrap_or_default(),
@@ -937,7 +937,7 @@ impl ResetCreditRedeemer {
         self.cool(&account, now + RETRY_COOLDOWN_MS);
         let said = code.as_deref().filter(|c| !c.is_empty());
         self.log(&format!(
-            "[TeamClaude] {action} declined on \"{name}\" — upstream said \"{}\", no credit spent",
+            "[TeamRouter] {action} declined on \"{name}\" — upstream said \"{}\", no credit spent",
             said.unwrap_or("nothing")
         ));
         let reason = format!("upstream declined ({})", said.unwrap_or("no code"));
@@ -953,7 +953,7 @@ impl ResetCreditRedeemer {
 
     fn could_not_reread(&self, name: &str) {
         self.log(&format!(
-            "[TeamClaude] Could not re-read Codex quota for \"{name}\" after the reset — it will be re-learned from traffic"
+            "[TeamRouter] Could not re-read Codex quota for \"{name}\" after the reset — it will be re-learned from traffic"
         ));
     }
 
@@ -964,7 +964,7 @@ impl ResetCreditRedeemer {
         let timeout_ms = self.time_left(deadline);
         if timeout_ms <= 0.0 {
             self.log(&format!(
-                "[TeamClaude] Out of time to re-read Codex quota for \"{name}\" after the reset — it will be re-learned from traffic"
+                "[TeamRouter] Out of time to re-read Codex quota for \"{name}\" after the reset — it will be re-learned from traffic"
             ));
             return Ok(());
         }

@@ -501,7 +501,7 @@ async fn a_launch_has_the_key_in_the_environment_only_and_nothing_of_ours() {
     assert_eq!(status["state"], "running");
     assert_eq!(status["port"], json!(first.port));
     assert!(!status.to_string().contains(key), "status never holds the key");
-    let line = format!("[TeamClaude] Local AI: oxinfer running (pid {}, port {})", status["pid"], first.port);
+    let line = format!("[TeamRouter] Local AI: oxinfer running (pid {}, port {})", status["pid"], first.port);
     assert!(s.logged(&line), "{:?}", s.logs.borrow());
     within("stop", s.local_ai.stop()).await;
 }
@@ -570,7 +570,7 @@ async fn a_bad_block_turns_local_ai_off_once() {
     assert!(!within("reload", s.local_ai.configure(&json!({"enabled": 1}), true)).await);
     assert_eq!(s.local_ai.state(), State::Error);
     assert!(!s.local_ai.has_process());
-    let off = "[TeamClaude] Local AI is off: localAI.enabled must be true or false";
+    let off = "[TeamRouter] Local AI is off: localAI.enabled must be true or false";
     assert_eq!(s.logs.borrow().iter().filter(|l| *l == off).count(), 1);
     let refused = s.local_ai.ensure_running().await.unwrap_err();
     assert_eq!(refused.message, "local AI is off: localAI.enabled must be true or false");

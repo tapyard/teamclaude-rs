@@ -427,7 +427,7 @@ async fn a_decline_is_said_once_per_cooldown_and_an_account_without_a_reset_not_
     for _ in 0..3 {
         h.declined(OPUS).await;
     }
-    let line = "[TeamClaude] Account \"a\": banked reset not redeemed: its reset does not clear seven_day";
+    let line = "[TeamRouter] Account \"a\": banked reset not redeemed: its reset does not clear seven_day";
     assert_eq!(h.declines(), [line]);
     assert_eq!(h.reads(), 1, "the account is not even read again inside its cooldown");
     at.set(at.get() + 31.0 * 60_000.0);

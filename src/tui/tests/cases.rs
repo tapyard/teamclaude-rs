@@ -255,7 +255,7 @@ fn a_line_is_drawn_under_the_row_once_the_date_is_close() {
     let close = json!({"provider": "codex", "refreshTokenExpiresAt": then + 2.0 * DAY + HOUR});
     let warning = refresh_token_expiry_warning(&close, then).unwrap();
     assert!(
-        found(&warning, r"^refresh token expires in 2 days \(\d{4}-\d\d-\d\d\) — run: teamclaude login --codex$"),
+        found(&warning, r"^refresh token expires in 2 days \(\d{4}-\d\d-\d\d\) — run: teamrouter login --codex$"),
         "{warning}"
     );
 
@@ -275,7 +275,7 @@ fn a_line_is_drawn_under_the_row_once_the_date_is_close() {
     let lines = listed(&screen(am));
     let soon = lines.iter().position(|l| l.contains("soon@x.com")).unwrap();
     assert!(
-        found(&lines[soon + 1], r"refresh token expires in 2 days \(\d{4}-\d\d-\d\d\) — run: teamclaude login"),
+        found(&lines[soon + 1], r"refresh token expires in 2 days \(\d{4}-\d\d-\d\d\) — run: teamrouter login"),
         "{lines:#?}"
     );
     assert_eq!(lines.iter().filter(|l| l.contains("refresh token")).count(), 1);

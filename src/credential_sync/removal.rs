@@ -136,7 +136,7 @@ impl CredentialSync {
         }
         self.settle_removal(removal);
         self.log(format!(
-            "[TeamClaude] callback.net: the removal of \"{}\" was not recorded for your other installs ({why}); the account comes back here from its row, if the store holds one, at the next pass: remove it again then",
+            "[TeamRouter] callback.net: the removal of \"{}\" was not recorded for your other installs ({why}); the account comes back here from its row, if the store holds one, at the next pass: remove it again then",
             removal.name
         ));
     }
@@ -198,7 +198,7 @@ impl CredentialSync {
             }
             Err(err) => {
                 self.log(format!(
-                    "[TeamClaude] callback.net: could not record the removal of \"{}\" yet; it is tried again later: {}",
+                    "[TeamRouter] callback.net: could not record the removal of \"{}\" yet; it is tried again later: {}",
                     removal.name,
                     said(&err, 160)
                 ));
@@ -229,7 +229,7 @@ impl CredentialSync {
         let Some((locked, lease_end)) = self.lock_waiting(&row, wait_ms, || self.is_pending(removal)).await? else {
             if self.is_pending(removal) {
                 self.log(format!(
-                    "[TeamClaude] callback.net: could not record the removal of \"{}\" yet: its lock is held; it is tried again later",
+                    "[TeamRouter] callback.net: could not record the removal of \"{}\" yet: its lock is held; it is tried again later",
                     removal.name
                 ));
             }
@@ -287,7 +287,7 @@ impl CredentialSync {
         let (accounts, are) =
             if held == 1 { ("account".to_string(), "is") } else { (format!("{held} accounts"), "are") };
         self.log(format!(
-            "[TeamClaude] callback.net: the removal of \"{}\" was not recorded for your other installs: the store holds no row under its account and organization. The {accounts} of that person it holds {are} added here at the next pass, and removing one removes it on every install",
+            "[TeamRouter] callback.net: the removal of \"{}\" was not recorded for your other installs: the store holds no row under its account and organization. The {accounts} of that person it holds {are} added here at the next pass, and removing one removes it on every install",
             removal.name
         ));
     }

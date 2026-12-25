@@ -36,7 +36,7 @@ impl AccountManager {
         if !said.is_empty() {
             let name = safe_line(&account.name(), 64);
             for line in said {
-                console_log!("[TeamClaude] Account \"{name}\" {line}");
+                console_log!("[TeamRouter] Account \"{name}\" {line}");
             }
         }
         cleared

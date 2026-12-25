@@ -8,7 +8,7 @@ import { dirname, join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import * as client from './client.mjs';
-import { Normalizer, duration } from './normalize.mjs';
+import { Normalizer, duration, renamed } from './normalize.mjs';
 import { codexHeaders, quotaHeaders } from './provider.mjs';
 
 export const PORT = 3456;
@@ -21,7 +21,8 @@ const registry = [];
 
 /**
  * Define a scenario. `options`: `unordered` (requests run in parallel: requests and log lines are compared as sets; 'requests': only the
- * program itself asks for several things at once, so just what reaches the provider is),
+ * program itself asks for several things at once, so just what reaches the provider is), `fresh` (starts without a config; see
+ * `renamed` in normalize.mjs),
  * `timeout` (ms, 60 s by default), `about` (one line for --list), `slow` (minutes; runs only when asked for).
  */
 export function scenario(name, options, run) {
@@ -82,6 +83,8 @@ export class Scene {
     this.anchors = new Map();
     this.phases = [{ start: this.startedAt, end: Infinity }];
     this.booted = 0;
+    /** The steps and logs the sample made in a scenario where the two take turns: `step <label>`, `log <n>`. */
+    this.bySample = new Set();
     this.env = {
       PATH: `${ROOT}/bin`, HOME, USER: 'tc', LOGNAME: 'tc', SHELL: '/bin/bash', LANG: 'C.UTF-8', TZ: 'UTC', TERM: 'dumb', TMPDIR: `${ROOT}/tmp`,
       TEAMCLAUDE_DISABLE_AUTOUPDATE: '1', NODE_EXTRA_CA_CERTS: tools.caPath, SSL_CERT_FILE: tools.caPath, NODE_NO_WARNINGS: '1',
@@ -137,6 +140,13 @@ export class Scene {
   }
   /** A text file of the home, for a record in the middle of a scenario; null when it is not there. */
   files(name) { try { return this.execText(readFileSync(join(HOME, name), 'utf8')).split('\n'); } catch { return null; } }
+  /** The files below a directory of the home, with their permissions. */
+  listing(name) {
+    const out = {};
+    const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const at = join(dir, e.name); if (e.isDirectory()) walk(at); else out[relative(HOME, at)] = (statSync(at).mode & 0o777).toString(8); } };
+    walk(join(HOME, name));
+    return out;
+  }
   readJson(path = this.configPath) { return JSON.parse(readFileSync(path.startsWith('~') ? HOME + path.slice(1) : path, 'utf8')); }
   /** Change the config on disk, as an editor would. */
   edit(change) { const c = this.readJson(); change(c); this.write(this.configPath, c); }
@@ -163,6 +173,7 @@ export class Scene {
     if (this.booted++) this.mark();
     const file = `${ROOT}/out/server-${this.logs.length}.log`;
     this.logs.push(file);
+    if (cmd === this.node.cmd) this.bySample.add(`log ${this.logs.length - 1}`);
     // One descriptor for both streams keeps their order.
     const fd = openSync(file, 'a');
     const child = this.#spawn(cmd, ['server', '--headless', ...args], { env: { ...this.env, ...env }, stdio: ['ignore', fd, fd] });
@@ -224,6 +235,7 @@ export class Scene {
   /** Run a command of the program and record its exit code and output. */
   async cli(label, args, { env = {}, input = null, cmd = this.side.cmd, timeout = 40_000, quiet = false } = {}) {
     const step = quiet ? null : this.#place(label);
+    if (cmd === this.node.cmd) this.bySample.add(`step ${step}`);
     const child = this.#spawn(cmd, args, { env: { ...this.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     const out = [];
     const err = [];
@@ -351,7 +363,11 @@ export class Scene {
       doc.requests.sort((a, b) => (key(a) < key(b) ? -1 : 1));
     }
     const n = new Normalizer({ start: this.startedAt, phases: this.phases, anchors: this.anchors }, { parallel: this.options.unordered === true });
-    const out = n.value(doc);
+    let out = n.value(doc);
+    const sample = this.side.name.startsWith('node');
+    const before = JSON.stringify(out);
+    out = renamed(out, (kind, name) => sample || this.bySample.has(`${kind} ${name}`), this.options.fresh);
+    if (JSON.stringify(out) !== before) n.fired.add('name');
     if (this.options.unordered === true) out.log = out.log.map((l) => l.sort());
     const escapes = this.p.escapes.filter((e) => !(this.options.unknownHosts || []).includes(e.to));
     return { doc: out, rules: [...n.fired], escapes, error: error ? String(error.stack || error) : null, ms: Date.now() - this.startedAt };

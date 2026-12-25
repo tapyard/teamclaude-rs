@@ -1,5 +1,5 @@
 //! An account's end time, `accounts[].endsAt` (`src/ends-at.js`): the moment the operator knows the account stops
-//! being usable, which no usage answer states. One parser, so that the loader, the reload and `teamclaude ends` read
+//! being usable, which no usage answer states. One parser, so that the loader, the reload and `teamrouter ends` read
 //! one text as one instant.
 
 use serde_json::Value;

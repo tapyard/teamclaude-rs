@@ -1,4 +1,4 @@
-# Design of teamclaude-rs
+# Design of teamrouter-rs
 
 How the Node program is laid out in Rust, and what the modules rely on. How to work on the code is in
 [development.md](development.md), the deliberate differences in [differences.md](differences.md). Line ranges refer to the
@@ -7,8 +7,8 @@ original's `src/` at commit `6d327ce` of the [DZamataev fork](https://github.com
 
 ## 1. Runtime
 
-- One crate: the library `teamclaude` and the program `teamclaude` (`src/main.rs`); `teamrouter` is a second name of the same
-  file.
+- One crate: the library `teamrouter` and the program `teamrouter` (`src/main.rs`). Up to 0.1.0 both were called `teamclaude`; the
+  file works under any name (`brand.rs` has both).
 - A single-threaded `tokio::runtime::LocalRuntime`. `spawn_local` works anywhere, no `LocalSet` is needed, there are no `Send`
   bounds. Nobody changes state between two `await`s, the same guarantee as in JS. JS promises run in the order of the microtask
   queue and tokio tasks promise no such order: where the original relies on it, the order is set explicitly.
@@ -53,7 +53,7 @@ original's `src/` at commit `6d327ce` of the [DZamataev fork](https://github.com
 
 There is one type, `error::Error`, a JS error object: `name`, `message`, `code`, `status`, `answered`, `cause`, `errors`,
 `extra`. The fields are accessed directly: `err.message`, `err.is("ECONNRESET")`, `err.name == "AbortError"`. Texts and codes
-are Node's (`Error::fs`, `Error::connect`, `Error::syscall`); the `TEAMCLAUDE_*` codes are constants next to whoever creates
+are Node's (`Error::fs`, `Error::connect`, `Error::syscall`); the codes, `TEAMCLAUDE_*` as in the original, are constants next to whoever creates
 them. `ConfigOpError` and other classes are `with_name`. `Error` is cloneable (a shared result of several waiters).
 `process.exit(n)` deep inside a command is: print, and return `Err(Error::exit(n))`.
 
@@ -173,7 +173,7 @@ The module `src/x-y.js` is `src/x_y.rs`; `src/usage/*` and `src/deploy/*` are di
 | `resets.rs`, `render.rs`, `rows.rs` | 875–898, 2134–2247, 3107–3165; 2781–3520, 3852–3873, 4271–4343; 3521–3850 |
 
 Own modules with no counterpart in the original: `js/` (including `json_error`, the texts of `JSON.parse` errors), `exit` (in
-place of `process.on('exit')`), `transport/`, `clock`, `console`, `env`, `error`, `abort`, `crypto`.
+place of `process.on('exit')`), `control_client` (the commands' requests to a running server), `transport/`, `clock`, `console`, `env`, `error`, `abort`, `crypto`.
 
 `updater.rs` is the one place where the behaviour is the port's own on purpose: it takes new versions from crates.io instead of
 npm. The decisions are in [release.md](release.md).
@@ -231,8 +231,8 @@ At the seams:
 
 ## 12. The dashboard
 
-The addresses `/teamclaude/dashboard` and `/teamclaude/login/*` are unknown and get the ordinary answer for an unknown control
-route: 404 `{"error":"unknown teamclaude control route (check the path and the method)"}`. The command `teamclaude dashboard` is
+The addresses `/teamrouter/dashboard` and `/teamrouter/login/*` are unknown and get the ordinary answer for an unknown control
+route: 404 `{"error":"unknown teamrouter control route (check the path and the method)"}`. The command `teamrouter dashboard` is
 an unknown command, exit code 1.
 
 ## Appendix. Which tests belong to which package

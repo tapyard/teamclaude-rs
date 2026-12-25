@@ -28,12 +28,12 @@ export function tarGz(files) {
 /** Both registries have `version`: npm for the sample, crates.io and GitHub for the port. The new program prints its version. */
 export function publish(p, version) {
   const program = `#!/bin/sh\necho ${version}\n`;
-  const top = `teamclaude-rs-${version}-${TARGET}`;
-  const archive = tarGz({ [`${top}/teamclaude`]: program });
+  const top = `teamrouter-rs-${version}-${TARGET}`;
+  const archive = tarGz({ [`${top}/teamrouter`]: program });
   const binaries = { version, binaries: { [TARGET]: { archive: `${top}.tar.gz`, sha256: sha(archive), size: archive.length, programSha256: sha(program) } } };
-  const pkg = tarGz({ [`teamclaude-rs-${version}/release/binaries.json`]: JSON.stringify(binaries) });
+  const pkg = tarGz({ [`teamrouter-rs-${version}/release/binaries.json`]: JSON.stringify(binaries) });
   p.on({ host: 'registry.npmjs.org' }, { json: { 'dist-tags': { latest: version } } });
-  p.on({ host: 'index.crates.io' }, { body: `${JSON.stringify({ name: 'teamclaude-rs', vers: version, deps: [], cksum: sha(pkg), features: {}, yanked: false })}\n` });
+  p.on({ host: 'index.crates.io' }, { body: `${JSON.stringify({ name: 'teamrouter-rs', vers: version, deps: [], cksum: sha(pkg), features: {}, yanked: false })}\n` });
   p.on({ host: 'static.crates.io' }, { body: pkg });
   p.on({ host: 'github.com' }, { status: 302, headers: { location: `https://release-assets.githubusercontent.com/${top}.tar.gz?sig=x` } });
   p.on({ host: 'release-assets.githubusercontent.com' }, { body: archive });
@@ -50,7 +50,7 @@ export function unreachable(p) {
  */
 export function placed(t, mode = 0o755) {
   if (t.side.cmd.length > 1) return t.side.cmd;
-  const program = join(dirname(HOME), 'opt/bin/teamclaude');
+  const program = join(dirname(HOME), 'opt/bin/teamrouter');
   const dir = dirname(program);
   mkdirSync(dir, { recursive: true });
   chmodSync(dir, 0o755);

@@ -81,7 +81,7 @@ fn an_answer_says_that_the_next_request_moves() {
     let (m, a) = one(json!({}));
     set_quota(&a, json!({"unified5h": 0.99, "unified7d": 0.52}));
     m.update_quota(0, &Headers::new(), None, None);
-    assert_eq!(printed.lines(), ["[TeamClaude] Account \"a\" at 99% unified5h usage — will switch on next request"]);
+    assert_eq!(printed.lines(), ["[TeamRouter] Account \"a\" at 99% unified5h usage — will switch on next request"]);
 }
 
 fn standard(bucket: &str, limit: &str, remaining: &str, reset: &str) -> Headers {
@@ -781,7 +781,7 @@ fn a_probe_can_break_the_seal_of_a_family() {
         probe(&m, json!({"limits": limits}));
         assert!(m.is_available(&a, FABLE, None) && q(&a).unified_7d_fable_reset.is_none());
     }
-    let confirmed = "[TeamClaude] Account \"a\" Fable weekly quota confirmed available by probe";
+    let confirmed = "[TeamRouter] Account \"a\" Fable weekly quota confirmed available by probe";
     assert_eq!(printed.lines(), [confirmed, confirmed]);
 }
 
@@ -866,8 +866,8 @@ fn billing_is_announced_once_when_it_can_start_and_once_when_it_does() {
     assert_eq!(
         printed.lines(),
         [
-            "[TeamClaude] Account \"a\" can bill real money past its plan limits (extra usage is enabled upstream)",
-            "[TeamClaude] Account \"a\" has started spending real money: $42.37 of $10,000.00",
+            "[TeamRouter] Account \"a\" can bill real money past its plan limits (extra usage is enabled upstream)",
+            "[TeamRouter] Account \"a\" has started spending real money: $42.37 of $10,000.00",
         ]
     );
 }
@@ -1213,7 +1213,7 @@ fn only_a_profile_that_shows_a_plan_clears_the_report() {
     assert_eq!(
         printed.lines()[said..],
         [
-            "[TeamClaude] Account \"a\": plan changed from Claude Max (default_claude_max_20x) to Claude Pro (default_claude_pro)"
+            "[TeamRouter] Account \"a\": plan changed from Claude Max (default_claude_max_20x) to Claude Pro (default_claude_pro)"
         ]
     );
     let team = |seat: &str| json!({"organizationType": "claude_team", "seatTier": seat, "hasClaudeMax": false, "hasClaudePro": false});

@@ -5,10 +5,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use teamclaude::callback_auth::CALLBACK_PHISHING_WARNING;
-use teamclaude::clock::now_ms;
-use teamclaude::js::date;
-use teamclaude::warmup_schedule::create_rolling_warmup_schedule;
+use teamrouter::callback_auth::CALLBACK_PHISHING_WARNING;
+use teamrouter::clock::now_ms;
+use teamrouter::js::date;
+use teamrouter::warmup_schedule::create_rolling_warmup_schedule;
 
 use super::support::{FakeUpstream, Reply, SpawnOptions, TempDir, closed_port, eventually, get, post, send};
 use super::{api_key, edit, edit_and_reload, on_disk, reload, remove, said, serve, serve_in, serve_with, status};
@@ -21,7 +21,7 @@ fn with_schedule(schedule: Value) -> Value {
 }
 
 async fn warmup(port: u16) -> Value {
-    let answer = get(port, "/teamclaude/quota", &[]).await;
+    let answer = get(port, "/teamrouter/quota", &[]).await;
     assert_eq!(answer.status, 200);
     answer.json()["warmup"].clone()
 }
@@ -70,7 +70,7 @@ async fn a_saved_rolling_schedule_is_taken_up_with_its_cadence() {
 async fn a_schedule_that_cannot_be_read_fails_the_reload_and_leaves_the_old_one() {
     let server = serve(with_schedule(json!({"resetTime": "15:30", "timezone": "Europe/Moscow"}))).await;
     edit(&server, |c| c["warmupSchedule"]["timezone"] = json!("Moscow"));
-    let refused = post(server.port, "/teamclaude/reload", &[("x-api-key", "tc-test")], &json!({})).await;
+    let refused = post(server.port, "/teamrouter/reload", &[("x-api-key", "tc-test")], &json!({})).await;
     assert_eq!(refused.status, 500);
     let shown = warmup(server.port).await;
     assert_eq!((&shown["timezone"], &shown["resetTime"]), (&json!("Europe/Moscow"), &json!("15:30")));
@@ -93,7 +93,7 @@ async fn a_reload_leaves_an_unchanged_schedule_running() {
 /// A request to the MCP endpoint; its status and result.
 async fn rpc(port: u16, method: &str, params: Value) -> (u16, Value) {
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-    let answer = post(port, "/teamclaude/mcp", &[], &body).await;
+    let answer = post(port, "/teamrouter/mcp", &[], &body).await;
     let result = if answer.status == 200 { answer.json()["result"].clone() } else { Value::Null };
     (answer.status, result)
 }
@@ -265,7 +265,7 @@ async fn a_line_of_the_redeemer_reaches_the_activity_log() {
     eventually("the activity log has the line", written).await;
     let text = std::fs::read_to_string(&activity).unwrap();
     let said = text.lines().find(|l| l.contains(line)).unwrap();
-    assert!(said.contains("d away, under the 3d minimum") && !said.contains("[TeamClaude]"), "{said}");
+    assert!(said.contains("d away, under the 3d minimum") && !said.contains("[TeamRouter]"), "{said}");
 }
 
 // js: callback-phishing-warning.test.js:40
@@ -282,9 +282,9 @@ async fn a_server_signed_in_to_callback_net_repeats_the_warning() {
     ];
     let config = json!({"proxy": {"apiKey": "tc-test"}, "accounts": [api_key("a", "k-a")]});
     let server = serve_in(dir, config, SpawnOptions { env, ..SpawnOptions::default() }).await;
-    said(&server, "[TeamClaude] Signed in to callback.net: account tokens are synced").await;
+    said(&server, "[TeamRouter] Signed in to callback.net: account tokens are synced").await;
     for line in CALLBACK_PHISHING_WARNING {
-        said(&server, &format!("[TeamClaude] {line}")).await;
+        said(&server, &format!("[TeamRouter] {line}")).await;
     }
 }
 
@@ -306,7 +306,7 @@ async fn the_activity_log_has_a_line_for_each_request_and_everything_printed() {
     super::support::eventually("the request is logged", written).await;
     let text = std::fs::read_to_string(&activity).unwrap();
     assert!(text.lines().all(|l| l.as_bytes().get(2) == Some(&b':') && l.get(8..10) == Some("  ")), "{text}");
-    assert!(text.contains("  TeamClaude Proxy\n"), "{text}");
+    assert!(text.contains("  TeamRouter Proxy\n"), "{text}");
     use std::os::unix::fs::PermissionsExt;
     assert_eq!(std::fs::metadata(&activity).unwrap().permissions().mode() & 0o777, 0o600);
 }

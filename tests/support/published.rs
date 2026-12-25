@@ -6,15 +6,15 @@ use std::io::Write;
 use std::rc::Rc;
 
 use serde_json::{Value, json};
-use teamclaude::crypto::sha256_hex;
-use teamclaude::js::stringify;
+use teamrouter::crypto::sha256_hex;
+use teamrouter::js::stringify;
 
 use super::{FakeUpstream, Reply};
 
 pub const TARGET: &str =
     if cfg!(target_arch = "aarch64") { "aarch64-unknown-linux-musl" } else { "x86_64-unknown-linux-musl" };
 
-const INDEX: &str = "/index/te/am/teamclaude-rs";
+const INDEX: &str = "/index/te/am/teamrouter-rs";
 
 /// One file of a tar archive.
 fn tar_file(out: &mut Vec<u8>, name: &str, data: &[u8]) {
@@ -62,8 +62,8 @@ pub struct Version {
 impl Version {
     /// `program` is what the archive holds.
     pub fn new(version: &str, program: &[u8]) -> Self {
-        let name = format!("teamclaude-rs-{version}-{TARGET}");
-        let archive = tar_gz(&[(&format!("{name}/LICENSE"), b"MIT"), (&format!("{name}/teamclaude"), program)]);
+        let name = format!("teamrouter-rs-{version}-{TARGET}");
+        let archive = tar_gz(&[(&format!("{name}/LICENSE"), b"MIT"), (&format!("{name}/teamrouter"), program)]);
         let entry = json!({
             "archive": format!("{name}.tar.gz"), "sha256": sha256_hex(&archive), "size": archive.len(),
             "programSha256": sha256_hex(program),
@@ -85,7 +85,7 @@ impl Version {
     }
 
     pub fn package(&self) -> Vec<u8> {
-        let root = format!("teamclaude-rs-{}", self.version);
+        let root = format!("teamrouter-rs-{}", self.version);
         self.package.clone().unwrap_or_else(|| {
             let binaries = stringify(&self.binaries);
             tar_gz(&[
@@ -97,7 +97,7 @@ impl Version {
 
     pub fn row(&self) -> Value {
         json!({
-            "name": "teamclaude-rs", "vers": self.version, "deps": [], "cksum": sha256_hex(self.package()),
+            "name": "teamrouter-rs", "vers": self.version, "deps": [], "cksum": sha256_hex(self.package()),
             "features": {}, "yanked": self.yanked,
         })
     }
@@ -143,7 +143,7 @@ impl Published {
     }
 
     pub fn package_path(version: &str) -> String {
-        format!("/crates/teamclaude-rs/{version}/download")
+        format!("/crates/teamrouter-rs/{version}/download")
     }
 
     pub fn archive_path(version: &Version) -> String {

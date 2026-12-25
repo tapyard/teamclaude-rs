@@ -100,7 +100,7 @@ pub fn start_event_loop_monitor(options: MonitorOptions) -> EventLoopMonitor {
             }
             s.last_warning_clock = Some(current);
             format!(
-                "[TeamClaude] Event loop stalled: lag={}ms (threshold={}ms, stalls={})",
+                "[TeamRouter] Event loop stalled: lag={}ms (threshold={}ms, stalls={})",
                 js::to_string(s.last_lag_ms),
                 js::to_string(warn_lag_ms),
                 s.stall_count

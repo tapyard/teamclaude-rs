@@ -151,7 +151,7 @@ pub async fn settle_tokens_for_shutdown<K>(settling: TokenSettling<'_, K>) -> Se
     // It may have rotated the token upstream already: its answer dies with the process, and the file keeps the old one.
     for account in &granting {
         log(&format!(
-            "[TeamClaude] ERROR: the token renewal for \"{}\" (its grant or its save) was still in progress when the shutdown budget ran out; its rotation may be lost. If the account cannot renew after the restart, run: teamclaude login",
+            "[TeamRouter] ERROR: the token renewal for \"{}\" (its grant or its save) was still in progress when the shutdown budget ran out; its rotation may be lost. If the account cannot renew after the restart, run: teamrouter login",
             safe_line(&account.name(), 64)
         ));
     }
@@ -234,7 +234,7 @@ pub async fn graceful_stop<K>(stop: GracefulStop<'_, K>) -> Settlement<K> {
     settling.on_drained = Some(Box::new(move |idle| {
         if !idle {
             info(&format!(
-                "[TeamClaude] Drain deadline reached with {} request(s) still in flight; going on with the shutdown",
+                "[TeamRouter] Drain deadline reached with {} request(s) still in flight; going on with the shutdown",
                 in_flight()
             ));
         }

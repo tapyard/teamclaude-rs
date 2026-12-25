@@ -116,7 +116,7 @@ pub async fn read_error_body(mut body: ByteStream) -> Option<Bytes> {
     Some(held.freeze())
 }
 
-/// `TEAMCLAUDE_UPSTREAM_MAX_HELD_BYTES`, a whole number of bytes, else 64 MiB.
+/// `TEAMROUTER_UPSTREAM_MAX_HELD_BYTES`, a whole number of bytes, else 64 MiB.
 pub fn resolve_buffered_response_limit() -> f64 {
     let set = env_number("UPSTREAM_MAX_HELD_BYTES");
     if js::is_safe_integer(set) && set > 0.0 { set } else { BUFFERED_RESPONSE_LIMIT }
@@ -185,7 +185,7 @@ pub async fn hold_body(body: ByteStream) -> Result<Held> {
 pub fn refuse_oversized_response(res: &Response, rest: ByteStream, at: &str) {
     drop(rest);
     console_error!(
-        "[TeamClaude] {at}: upstream answer larger than {}, not relayed (502)",
+        "[TeamRouter] {at}: upstream answer larger than {}, not relayed (502)",
         buffered_response_limit_label()
     );
     if !res.headers_sent() && !res.client_gone() {

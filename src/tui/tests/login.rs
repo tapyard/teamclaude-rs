@@ -179,7 +179,7 @@ async fn a_long_lived_account_is_not_signed_in_from_here() {
     settle().await;
     assert!(calls.borrow().is_empty());
     assert!(s.logged("\"year\" holds a long-lived token"), "{:?}", s.log());
-    assert!(s.logged("teamclaude login --long-lived --name \"year\""));
+    assert!(s.logged("teamrouter login --long-lived --name \"year\""));
     assert_ne!(mode(&s), Mode::Login);
 }
 

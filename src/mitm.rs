@@ -44,6 +44,7 @@ use crate::transport::server::Protocol;
 use crate::transport::{Handler, Handshake, Headers, Request, Response, Server, ServerOptions, Socket, parse_url, tls};
 use crate::x509::{Certificate, generate_cert_chain};
 
+/// The names are the Node version's and do not follow the config's: clients on other machines were given these paths.
 const CA_CERT: &str = "teamclaude-ca.pem";
 const LEAF_CERT: &str = "teamclaude-leaf.pem";
 const LEAF_KEY: &str = "teamclaude-leaf.key";
@@ -468,7 +469,7 @@ impl ConnectHandler {
         let listener = socket.info.listener.clone();
         // By name first, so that the obvious case never dials; by resolved address in the lookup.
         if let Some(why) = forward_refusal(host, None, listener.as_deref()) {
-            self.log(&format!("[TeamClaude] CONNECT {host}:{port} refused: {why}"));
+            self.log(&format!("[TeamRouter] CONNECT {host}:{port} refused: {why}"));
             return socket.refuse("403 Forbidden").await;
         }
         let lookup = guarded_lookup(listener.clone());
@@ -476,11 +477,11 @@ impl ConnectHandler {
         let far = match dialled {
             None => return socket.refuse("504 Gateway Timeout").await,
             Some(Err(err)) if err.is(FORBIDDEN_FORWARD) => {
-                self.log(&format!("[TeamClaude] CONNECT {host}:{port} refused: {}", err.message));
+                self.log(&format!("[TeamRouter] CONNECT {host}:{port} refused: {}", err.message));
                 return socket.refuse("403 Forbidden").await;
             }
             Some(Err(err)) => {
-                self.log(&format!("[TeamClaude] tunnel {host}:{port} failed: {}", describe_connect_error(&err)));
+                self.log(&format!("[TeamRouter] tunnel {host}:{port} failed: {}", describe_connect_error(&err)));
                 return socket.refuse("502 Bad Gateway").await;
             }
             Some(Ok(stream)) => Socket::from_tcp(stream),
@@ -493,7 +494,7 @@ impl ConnectHandler {
         let refused = forward_refusal(host, remote, listener.as_deref())
             .or_else(|| own().then(|| "that is this proxy's own listener".to_string()));
         if let Some(why) = refused {
-            self.log(&format!("[TeamClaude] CONNECT {host}:{port} refused: {why}"));
+            self.log(&format!("[TeamRouter] CONNECT {host}:{port} refused: {why}"));
             return socket.refuse("403 Forbidden").await;
         }
         if let Some(established) = on_established {
@@ -506,7 +507,7 @@ impl ConnectHandler {
     /// The certificate, or the 502 the client gets for want of one.
     async fn leaf_for(&self, host: &str, http1_only: bool) -> Option<Arc<ServerConfig>> {
         let config = (self.ensure_leaf)().await.and_then(|leaf| leaf.server_config(http1_only));
-        config.map_err(|err| self.log(&format!("[TeamClaude] MITM {host}: {}", err.message))).ok()
+        config.map_err(|err| self.log(&format!("[TeamRouter] MITM {host}: {}", err.message))).ok()
     }
 
     /// Answer the test host over HTTP/1.1: one request, one canned answer.
@@ -543,7 +544,7 @@ impl ConnectHandler {
             resolve_connect_pin(&request.headers, &self.context.manager, &config["proxy"])
         };
         if let Some(error) = error {
-            self.log(&format!("[TeamClaude] CONNECT {host}: {error}"));
+            self.log(&format!("[TeamRouter] CONNECT {host}: {error}"));
             return ask_for_credentials(socket).await;
         }
         if self.leaf_hosts.as_ref().is_none_or(|hosts| hosts.iter().any(|h| h == host)) {
@@ -572,7 +573,7 @@ impl ConnectHandler {
         };
         if let Some(pin) = pin.filter(|_| pin_wants_pool) {
             self.log(&format!(
-                "[TeamClaude] CONNECT {host} refused for pin {}: it arrived naming an account of that host's provider or an API key with an upstream of its own, and {why}; a tunnel would serve the pin outside the pool",
+                "[TeamRouter] CONNECT {host} refused for pin {}: it arrived naming an account of that host's provider or an API key with an upstream of its own, and {why}; a tunnel would serve the pin outside the pool",
                 redact_token(&pin)
             ));
             return socket.refuse("503 Service Unavailable").await;
@@ -581,7 +582,7 @@ impl ConnectHandler {
         let report = || {
             if self.unnamed_reported.borrow_mut().insert(format!("{host}\0{why}")) {
                 self.log(&format!(
-                    "[TeamClaude] MITM: tunnelling {host} untouched, on the client's own login{until}: it arrived while an account added since the proxy started needed that host, and {why}"
+                    "[TeamRouter] MITM: tunnelling {host} untouched, on the client's own login{until}: it arrived while an account added since the proxy started needed that host, and {why}"
                 ));
             }
         };
@@ -621,7 +622,7 @@ impl Handler for Tunnelled {
         // Only HTTP/2 brings one here.
         if req.method == "CONNECT" {
             (self.log)(
-                "[TeamClaude] A client tried to open a WebSocket over HTTP/2, which this proxy cannot relay. Remote Control will appear connected and silently deliver nothing. Set \"mitm\": { \"http1Only\": true } in the config to force HTTP/1.1 (see #164).",
+                "[TeamRouter] A client tried to open a WebSocket over HTTP/2, which this proxy cannot relay. Remote Control will appear connected and silently deliver nothing. Set \"mitm\": { \"http1Only\": true } in the config to force HTTP/1.1 (see #164).",
             );
             res.write_head(405, Headers::new());
             res.end();
@@ -647,7 +648,7 @@ impl Handler for Tunnelled {
             let Some(target) = target else {
                 let host = Value::String(safe_line(request.headers.get_or_empty("host"), 64));
                 (self.log)(&format!(
-                    "[TeamClaude] MITM: refusing a WebSocket Upgrade for host {}, which this proxy does not intercept",
+                    "[TeamRouter] MITM: refusing a WebSocket Upgrade for host {}, which this proxy does not intercept",
                     js::stringify(&host)
                 ));
                 return socket.refuse("421 Misdirected Request").await;
@@ -657,7 +658,7 @@ impl Handler for Tunnelled {
             let provider = provider_for_path(&request.url);
             if provider != DEFAULT_PROVIDER {
                 (self.log)(&format!(
-                    "[TeamClaude] MITM: refusing a {provider} WebSocket for {} — it would run on the client's own login, not the pool; the client falls back to HTTPS",
+                    "[TeamRouter] MITM: refusing a {provider} WebSocket for {} — it would run on the client's own login, not the pool; the client falls back to HTTPS",
                     safe_line(&request.url, 96)
                 ));
                 return socket.refuse("501 Not Implemented").await;

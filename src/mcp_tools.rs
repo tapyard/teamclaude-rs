@@ -48,7 +48,7 @@ fn failure(message: impl Into<String>) -> Error {
     Error::new(message).with_name(TOOL_FAILURE)
 }
 
-const INSTRUCTIONS: &str = "Manages a running TeamClaude proxy: the fleet of upstream accounts it rotates across, their quota, and the settings that steer rotation. Read get_status before changing anything that names an account.";
+const INSTRUCTIONS: &str = "Manages a running TeamRouter proxy: the fleet of upstream accounts it rotates across, their quota, and the settings that steer rotation. Read get_status before changing anything that names an account.";
 
 /// How much of the endpoint is served.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -348,7 +348,7 @@ fn write_tools() -> Vec<Tool> {
         tool(
             "set_client_mode",
             "Set default client mode",
-            "How `teamclaude run` and `teamclaude env` point Claude Code at the proxy by default: \"mitm\" (an HTTPS forward proxy with a local CA, which also catches hardcoded endpoints) or \"base-url\" (ANTHROPIC_BASE_URL only). Read by the next run; the server itself is unaffected.",
+            "How `teamrouter run` and `teamrouter env` point Claude Code at the proxy by default: \"mitm\" (an HTTPS forward proxy with a local CA, which also catches hardcoded endpoints) or \"base-url\" (ANTHROPIC_BASE_URL only). Read by the next run; the server itself is unaffected.",
         )
         .args(json!({"mode": {"type": "string", "enum": ["mitm", "base-url"]}}), &["mode"]),
     ];
@@ -543,7 +543,7 @@ async fn change_account(
     mutate(index, entry, &ctx.config);
     if let Err(err) = persist().await {
         // The fleet has changed already; a plain "failed" would say that nothing happened.
-        console_error!("[TeamClaude] MCP: saving an account change failed: {}", err.message);
+        console_error!("[TeamRouter] MCP: saving an account change failed: {}", err.message);
         return Err(failure(format!(
             "{name}: changed in the running server, but the config file could not be saved; see the proxy log"
         )));
@@ -577,7 +577,7 @@ async fn change_setting(ctx: &ToolContext, apply: impl FnOnce(&mut Value) -> Res
         None => Err(Error::new("this server has no reload hook")),
     };
     if let Err(err) = reloaded {
-        console_error!("[TeamClaude] MCP: reload after a settings change failed: {}", err.message);
+        console_error!("[TeamRouter] MCP: reload after a settings change failed: {}", err.message);
         return Err(failure("saved to the config file, but the reload failed; see the proxy log"));
     }
     Ok(outcome)
@@ -864,7 +864,7 @@ fn audit(tool: &Tool, args: &Value, ctx: &ToolContext, outcome: &str) {
         shown["routing"] = routing.into();
     }
     let shown = js::utf16_slice(&sanitize_text(&js::stringify(&shown)), 0, 300);
-    console_log!("[TeamClaude] MCP {} by {caller}{outcome}: {shown}", tool.name);
+    console_log!("[TeamRouter] MCP {} by {caller}{outcome}: {shown}", tool.name);
 }
 
 async fn run(tool: Rc<Tool>, args: Value, ctx: ToolContext) -> Value {
@@ -888,7 +888,7 @@ async fn run(tool: Rc<Tool>, args: Value, ctx: ToolContext) -> Value {
         }
         // Ours and not the caller's: the reason may name paths or accounts.
         Err(err) => {
-            console_error!("[TeamClaude] MCP {} failed: {}", tool.name, err.message);
+            console_error!("[TeamRouter] MCP {} failed: {}", tool.name, err.message);
             tool_error(format!("{} failed; see the proxy log", tool.name))
         }
     }
@@ -909,7 +909,7 @@ impl ManagementTools {
         let name = tool.name;
         // In a task of its own: past its time, or with its caller gone, it still runs to its end.
         let lost = move || {
-            console_error!("[TeamClaude] MCP {name} failed: panic");
+            console_error!("[TeamRouter] MCP {name} failed: panic");
             tool_error(format!("{name} failed; see the proxy log"))
         };
         let work = run_detached(run(tool.clone(), args.clone(), self.ctx.clone()), lost);
@@ -918,7 +918,7 @@ impl ManagementTools {
             None => {
                 let ms = js::to_string(self.write_timeout_ms);
                 console_error!(
-                    "[TeamClaude] MCP {name} did not finish within {ms} ms; later writes no longer wait for it"
+                    "[TeamRouter] MCP {name} did not finish within {ms} ms; later writes no longer wait for it"
                 );
                 let seconds = js::to_string(js::round(self.write_timeout_ms / 1000.0));
                 tool_error(format!("{name} did not finish within {seconds}s; see the proxy log"))

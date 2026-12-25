@@ -140,7 +140,7 @@ impl AccountManager {
         if self.refreshes_closed.get() {
             return None;
         }
-        console_log!("[TeamClaude] Refreshing token for account \"{}\"...", shown(&account));
+        console_log!("[TeamRouter] Refreshing token for account \"{}\"...", shown(&account));
         let manager = self.clone();
         let refreshed = account.clone();
         let task = tokio::task::spawn_local(async move {
@@ -171,7 +171,7 @@ impl AccountManager {
                 self.needs_login(account, "refresh_rejected", "its refresh token was already rejected", None);
             }
             console_error!(
-                "[TeamClaude] Account \"{}\" still holds a rejected refresh token — run: teamclaude login",
+                "[TeamRouter] Account \"{}\" still holds a rejected refresh token — run: teamrouter login",
                 shown(account)
             );
         }
@@ -211,7 +211,7 @@ impl AccountManager {
         // From here on by the account's present place: a removal may have renumbered the list meanwhile.
         if !self.holds(account) {
             console_log!(
-                "[TeamClaude] Discarding refresh result for account \"{}\" — it was removed while the refresh was in flight",
+                "[TeamRouter] Discarding refresh result for account \"{}\" — it was removed while the refresh was in flight",
                 shown(account)
             );
             return Ok(());
@@ -219,7 +219,7 @@ impl AccountManager {
         let holds_sent = || account.borrow().refresh_token.as_deref() == Some(sent);
         if !holds_sent() {
             console_log!(
-                "[TeamClaude] Discarding refresh result for account \"{}\" — its tokens were replaced while the refresh was in flight",
+                "[TeamRouter] Discarding refresh result for account \"{}\" — its tokens were replaced while the refresh was in flight",
                 shown(account)
             );
             return Ok(());
@@ -230,7 +230,7 @@ impl AccountManager {
         let name = shown(account);
         let Some(persist) = self.token_persister.get() else {
             self.publish_tokens(account, &tokens, minted.get());
-            console_log!("[TeamClaude] Token refreshed for account \"{name}\"");
+            console_log!("[TeamRouter] Token refreshed for account \"{name}\"");
             self.tell_token_refresh(account, &tokens, None);
             return Ok(());
         };
@@ -240,24 +240,24 @@ impl AccountManager {
         let first = clock::with_timeout(self.token_publish_wait_ms, write.first.clone()).await;
         let outcome = first.unwrap_or(WriteOutcome::Pending);
         if !self.holds(account) || !holds_sent() {
-            console_log!("[TeamClaude] Discarding refresh result for \"{name}\" — replaced while it was being saved");
+            console_log!("[TeamRouter] Discarding refresh result for \"{name}\" — replaced while it was being saved");
             return Ok(());
         }
         if outcome == WriteOutcome::Superseded {
             console_log!(
-                "[TeamClaude] Discarding refresh result for \"{name}\" — the config holds a different credential"
+                "[TeamRouter] Discarding refresh result for \"{name}\" — the config holds a different credential"
             );
             self.tell_superseded(account);
             return Ok(());
         }
         self.publish_tokens(account, &tokens, minted.get());
         if is_committed(outcome) {
-            console_log!("[TeamClaude] Token refreshed for account \"{name}\"");
-            console_log!("[TeamClaude] Token persisted for \"{name}\"{}", how_written(outcome));
+            console_log!("[TeamRouter] Token refreshed for account \"{name}\"");
+            console_log!("[TeamRouter] Token persisted for \"{name}\"{}", how_written(outcome));
             self.tell_token_refresh(account, &tokens, Some(true));
             return Ok(());
         }
-        console_log!("[TeamClaude] Token refreshed for account \"{name}\" (persistence pending)");
+        console_log!("[TeamRouter] Token refreshed for account \"{name}\" (persistence pending)");
         let pending = PersistPending { generation: write.generation, settled: write.last.clone() };
         account.update(|a| a.persist_pending = Some(pending));
         let (manager, saved) = (self.clone(), account.clone());
@@ -282,7 +282,7 @@ impl AccountManager {
             current
         });
         if current && is_committed(outcome) {
-            console_log!("[TeamClaude] Token persisted for \"{name}\"{}", how_written(outcome));
+            console_log!("[TeamRouter] Token persisted for \"{name}\"{}", how_written(outcome));
         }
         if outcome != WriteOutcome::Superseded || !self.holds(account) {
             return;
@@ -291,12 +291,12 @@ impl AccountManager {
         // moved on since.
         if current && account.borrow().refresh_token.as_deref() == kept {
             console_log!(
-                "[TeamClaude] Discarding refresh result for \"{name}\" — the config holds a different credential (found after it was published)"
+                "[TeamRouter] Discarding refresh result for \"{name}\" — the config holds a different credential (found after it was published)"
             );
             self.tell_superseded(account);
         } else {
             console_log!(
-                "[TeamClaude] A late save for \"{name}\" found a different credential in the config; the account has moved on since, and keeps what it holds"
+                "[TeamRouter] A late save for \"{name}\" found a different credential in the config; the account has moved on since, and keeps what it holds"
             );
         }
     }
@@ -305,7 +305,7 @@ impl AccountManager {
     /// keeps the token and is tried again.
     fn refresh_failed(&self, account: &AccountRef, sent: &str, err: &Error) {
         let name = shown(account);
-        console_error!("[TeamClaude] Token refresh failed for \"{name}\": {}", err.message);
+        console_error!("[TeamRouter] Token refresh failed for \"{name}\": {}", err.message);
         let holds_sent = account.borrow().refresh_token.as_deref() == Some(sent);
         let routing_failed = is_routing_failure(err);
         // Why, for the client whose request then fails. Not of a token replaced meanwhile, unless the failure leaves a
@@ -328,7 +328,7 @@ impl AccountManager {
                 a.refresh_held_token = None;
             });
             console_error!(
-                "[TeamClaude] Account \"{name}\": the token endpoint asked to wait (429); no refresh before {}",
+                "[TeamRouter] Account \"{name}\": the token endpoint asked to wait (429); no refresh before {}",
                 iso_string(until)
             );
         }
@@ -341,7 +341,7 @@ impl AccountManager {
                     a.refresh_held_token = Some(sent.into());
                 });
                 console_error!(
-                    "[TeamClaude] Account \"{name}\": the refresh was refused ({status}) without naming the token, which is not taken for dead; not sending it again for {}s",
+                    "[TeamRouter] Account \"{name}\": the refresh was refused ({status}) without naming the token, which is not taken for dead; not sending it again for {}s",
                     REFRESH_HOLD_MS / 1000.0
                 );
             }
@@ -351,14 +351,14 @@ impl AccountManager {
         account.update(|a| a.dead_refresh_token = Some(sent.into()));
         if !holds_sent {
             console_log!(
-                "[TeamClaude] Account \"{name}\" received new tokens while its old refresh token was being rejected — keeping the new ones"
+                "[TeamRouter] Account \"{name}\" received new tokens while its old refresh token was being rejected — keeping the new ones"
             );
             return;
         }
         if let Some(link) = err.extra.get("appealUrl").and_then(Value::as_str) {
             let detail = format!("Your account is on hold and can't use Claude Code. View details or appeal: {link}");
             let reason = self.needs_login(account, "account_on_hold", &detail, Some(link.into()));
-            console_error!("[TeamClaude] Account \"{name}\": {}", reason.detail);
+            console_error!("[TeamRouter] Account \"{name}\": {}", reason.detail);
         } else {
             // The endpoint's reason tells an expired token from a revoked one, which need different follow-ups.
             let why = err.extra.get("oauthError").and_then(Value::as_str);
@@ -367,7 +367,7 @@ impl AccountManager {
             let detail = format!("upstream rejected its refresh token ({status}{why})");
             self.needs_login(account, "refresh_rejected", &detail, None);
             console_error!(
-                "[TeamClaude] Account \"{name}\" needs re-login (refresh token rejected) — run: teamclaude login"
+                "[TeamRouter] Account \"{name}\" needs re-login (refresh token rejected) — run: teamrouter login"
             );
         }
         self.tell_account_error(account);
@@ -426,7 +426,7 @@ impl AccountManager {
         let name = shown(&account);
         if account.borrow().kind == "oauth" {
             let reason = self.needs_login(&account, "credential_rejected", why, None);
-            console_error!("[TeamClaude] Account \"{name}\" taken out of rotation: {why} — run: {}", reason.remedy);
+            console_error!("[TeamRouter] Account \"{name}\" taken out of rotation: {why} — run: {}", reason.remedy);
             self.tell_account_error(&account);
             return;
         }
@@ -443,7 +443,7 @@ impl AccountManager {
         });
         let nth = if count > 1 { format!(", {count} in a row") } else { String::new() };
         console_error!(
-            "[TeamClaude] Account \"{name}\" held out of rotation for {}s: {why}{nth} — it will be retried after that; if it keeps failing, check the key in the config",
+            "[TeamRouter] Account \"{name}\" held out of rotation for {}s: {why}{nth} — it will be retried after that; if it keeps failing, check the key in the config",
             to_string(seconds)
         );
     }
@@ -477,7 +477,7 @@ impl AccountManager {
         }
         let reason = self.needs_login(account, &refusal.code, &refusal.message, refusal.link.clone());
         console_error!(
-            "[TeamClaude] Account \"{}\" taken out of rotation: upstream refused it ({}): {} — once resolved, run: {}",
+            "[TeamRouter] Account \"{}\" taken out of rotation: upstream refused it ({}): {} — once resolved, run: {}",
             shown(account),
             refusal.code,
             safe_line(&refusal.message, 300),
@@ -518,7 +518,7 @@ impl AccountManager {
             }
             held_tokens(a)
         });
-        console_log!("[TeamClaude] Updated tokens for account \"{}\"", shown(&account));
+        console_log!("[TeamRouter] Updated tokens for account \"{}\"", shown(&account));
         // What the account holds now: the listener writes it onto the config row, and a missing field would blank it.
         self.tell_token_refresh(&account, &held, None);
     }

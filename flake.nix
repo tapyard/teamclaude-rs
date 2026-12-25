@@ -1,5 +1,5 @@
 {
-  description = "TeamClaude, the Rust port, packaged with buildRustPackage";
+  description = "TeamRouter, the Rust port of TeamClaude, packaged with buildRustPackage";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -28,11 +28,13 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          teamclaude = pkgs.callPackage ./nix/package.nix { };
+          teamrouter = pkgs.callPackage ./nix/package.nix { };
         in
         {
-          inherit teamclaude;
-          default = teamclaude;
+          inherit teamrouter;
+          default = teamrouter;
+          # Here and below: the name up to 0.1.0.
+          teamclaude = teamrouter;
         }
       );
 
@@ -43,7 +45,7 @@
         in
         {
           # `nix flake check` builds the package on every system.
-          package = self.packages.${system}.teamclaude;
+          package = self.packages.${system}.teamrouter;
         }
         # The NixOS VM test only runs on Linux (nixosTest requires a Linux host).
         // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -52,24 +54,27 @@
       );
 
       apps = forAllSystems (system: {
-        teamclaude = {
+        teamrouter = {
           type = "app";
-          program = "${self.packages.${system}.teamclaude}/bin/teamclaude";
+          program = "${self.packages.${system}.teamrouter}/bin/teamrouter";
           meta = {
-            inherit (self.packages.${system}.teamclaude.meta) description;
+            inherit (self.packages.${system}.teamrouter.meta) description;
           };
         };
-        default = self.apps.${system}.teamclaude;
+        teamclaude = self.apps.${system}.teamrouter;
+        default = self.apps.${system}.teamrouter;
       });
 
       nixosModules = {
-        teamclaude = import ./nix/module.nix;
-        default = self.nixosModules.teamclaude;
+        teamrouter = import ./nix/module.nix;
+        teamclaude = self.nixosModules.teamrouter;
+        default = self.nixosModules.teamrouter;
       };
 
       homeManagerModules = {
-        teamclaude = import ./nix/home-manager-module.nix;
-        default = self.homeManagerModules.teamclaude;
+        teamrouter = import ./nix/home-manager-module.nix;
+        teamclaude = self.homeManagerModules.teamrouter;
+        default = self.homeManagerModules.teamrouter;
       };
     };
 }

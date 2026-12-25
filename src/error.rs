@@ -25,7 +25,7 @@ pub struct Inner {
     pub code: Option<Cow<'static, str>>,
     /// The HTTP status a refused request was answered with.
     pub status: Option<u16>,
-    /// Whether that status came from a teamclaude control plane.
+    /// Whether that status came from a control plane of ours.
     pub answered: bool,
     pub cause: Option<Error>,
     /// The per-address reasons of an AggregateError.

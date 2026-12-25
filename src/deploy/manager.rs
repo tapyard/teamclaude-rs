@@ -41,11 +41,12 @@ pub const CANDIDATE_SWAP_MAX: &str = "512M";
 pub const CANDIDATE_CPU_WEIGHT: u32 = 20;
 pub const CANDIDATE_OOM_SCORE_ADJ: u32 = 500;
 pub const CANDIDATE_NICE: u32 = 19;
-const CANDIDATE_MEMORY_MAX_ENV: &str = "TEAMCLAUDE_DEPLOY_TEST_MEMORY_MAX";
-const CANDIDATE_SWAP_MAX_ENV: &str = "TEAMCLAUDE_DEPLOY_TEST_SWAP_MAX";
-/// `TEAMCLAUDE_DEPLOY_BINARY`: the prebuilt binary put into a release that ships none.
+/// `TEAMROUTER_DEPLOY_TEST_MEMORY_MAX` and `TEAMROUTER_DEPLOY_TEST_SWAP_MAX`: other caps.
+const CANDIDATE_MEMORY_MAX_ENV: &str = "DEPLOY_TEST_MEMORY_MAX";
+const CANDIDATE_SWAP_MAX_ENV: &str = "DEPLOY_TEST_SWAP_MAX";
+/// `TEAMROUTER_DEPLOY_BINARY`: the prebuilt binary put into a release that ships none.
 pub const BINARY_SOURCE: &str = "DEPLOY_BINARY";
-/// `TEAMCLAUDE_DEPLOY_BUILD`: a shell command, run in such a release, that leaves `bin/teamclaude` there.
+/// `TEAMROUTER_DEPLOY_BUILD`: a shell command, run in such a release, that leaves `bin/teamclaude` there.
 pub const BUILD_COMMAND: &str = "DEPLOY_BUILD";
 const BUILD_TIMEOUT_MS: f64 = 2.0 * 60.0 * 60_000.0;
 const COMMAND_TIMEOUT_MS: f64 = 30_000.0;
@@ -392,13 +393,14 @@ impl DeployManager {
     }
 
     /// Give a fresh release its binary. A server too small to compile gets a prebuilt one: the file named by
-    /// `TEAMCLAUDE_DEPLOY_BINARY`, else the one the ref ships, else the output of `TEAMCLAUDE_DEPLOY_BUILD`.
+    /// `TEAMROUTER_DEPLOY_BINARY`, else the one the ref ships, else the output of `TEAMROUTER_DEPLOY_BUILD`.
     fn prepare_release(&self, release: &Release) -> Result<()> {
         let source = self.binary_source();
         if self.is_node_release(&release.path) {
             if let Some(source) = source {
                 self.warn(&format!(
-                    "teamclaude deploy: ignoring TEAMCLAUDE_{BINARY_SOURCE}={source}: {} is a Node release",
+                    "teamrouter deploy: ignoring {}={source}: {} is a Node release",
+                    brand::env_name_in(BINARY_SOURCE, |name| self.env_value(name)),
                     release.path
                 ));
             }
@@ -431,7 +433,7 @@ impl DeployManager {
                 env: Some(clean),
                 kill_hard: true,
             };
-            self.log(&format!("teamclaude deploy: building the release with TEAMCLAUDE_{BUILD_COMMAND}"));
+            self.log(&format!("teamrouter deploy: building the release with TEAMROUTER_{BUILD_COMMAND}"));
             let result = (self.run)("sh", &args(&["-c", &build]), &options)?;
             if failed(result.code) {
                 return Err(Error::new(format!("the release build exited {}", result.code)));
@@ -443,8 +445,8 @@ impl DeployManager {
         }
         if self.exists(&join(&release.path, "Cargo.toml")) {
             return Err(Error::new(format!(
-                "this release has no binary: set TEAMCLAUDE_{BINARY_SOURCE}=/path/to/a/built/teamclaude, \
-                 deploy a ref that ships {}, or set TEAMCLAUDE_{BUILD_COMMAND} (release kept at {})",
+                "this release has no binary: set TEAMROUTER_{BINARY_SOURCE}=/path/to/a/built/teamclaude, \
+                 deploy a ref that ships {}, or set TEAMROUTER_{BUILD_COMMAND} (release kept at {})",
                 launcher::RELEASE_BINARY,
                 release.path
             )));
@@ -471,7 +473,7 @@ impl DeployManager {
             Ok(definition) if is_deployment_owned_definition(&definition) && !definition.contains(RUN_SCRIPT) => {
                 Err(Error::new(
                     "the installed service starts releases with Node and cannot start this one. \
-                     Run once: teamclaude deploy install <git-url> --ref <ref>",
+                     Run once: teamrouter deploy install <git-url> --ref <ref>",
                 ))
             }
             _ => Ok(()),
@@ -486,10 +488,12 @@ impl DeployManager {
     }
 
     fn candidate_limit(&self, variable: &str, fallback: &str, allow_zero: bool) -> String {
-        let Some(value) = self.env_value(variable).filter(|v| !v.is_empty()) else { return fallback.into() };
+        let read = |name: &str| self.env_value(name);
+        let Some(value) = brand::env_var_in(variable, read).filter(|v| !v.is_empty()) else { return fallback.into() };
         // MemoryMax=0 is rejected by systemd 249; zero is meaningful only for swap.
         if !is_limit(&value) || (!allow_zero && is_zero_limit(&value)) {
-            self.warn(&format!("teamclaude deploy: ignoring invalid {variable}={value}; using {fallback}"));
+            let name = brand::env_name_in(variable, read);
+            self.warn(&format!("teamrouter deploy: ignoring invalid {name}={value}; using {fallback}"));
             return fallback.into();
         }
         value
@@ -624,15 +628,15 @@ impl DeployManager {
             ]));
             all.extend(choomed);
             self.log(&format!(
-                "teamclaude deploy: running candidate tests in a systemd scope ({unit}, MemoryMax={memory}, \
+                "teamrouter deploy: running candidate tests in a systemd scope ({unit}, MemoryMax={memory}, \
                  MemorySwapMax={swap})"
             ));
             ("systemd-run", all)
         } else if self.layout().platform == "linux" && self.command_on_path("choom") {
-            self.log("teamclaude deploy: running candidate tests with choom and nice");
+            self.log("teamrouter deploy: running candidate tests with choom and nice");
             ("choom", choomed)
         } else {
-            self.log("teamclaude deploy: running candidate tests with nice only");
+            self.log("teamrouter deploy: running candidate tests with nice only");
             ("nice", niced)
         };
         let options = RunOptions {
@@ -699,7 +703,7 @@ impl DeployManager {
 
     // ── health ──────────────────────────────────────────────────
 
-    /// Read the config the unit was installed with: this command may run with another HOME or TEAMCLAUDE_CONFIG
+    /// Read the config the unit was installed with: this command may run with another HOME or TEAMROUTER_CONFIG
     /// than the service does.
     async fn check_health(&self, metadata: &Value) -> Result<Option<i64>> {
         if let Some(check) = &self.deps.check_health {
@@ -729,7 +733,7 @@ impl DeployManager {
             }
         }
         Err(Error::new(
-            "cannot read the running teamclaude service MainPID; refusing to restart and leaving the release links \
+            "cannot read the running teamrouter service MainPID; refusing to restart and leaving the release links \
              unchanged",
         ))
     }
@@ -816,7 +820,7 @@ impl DeployManager {
             let selected = selected.map_or_else(String::new, |path| format!(", {path}"));
             return Err(Error::new(format!(
                 "nothing was changed: {refusal}. Without the file `systemctl restart teamclaude` starts the release that \
-                 is selected now{selected}. `teamclaude deploy uninstall` works as it is and leaves the file"
+                 is selected now{selected}. `teamrouter deploy uninstall` works as it is and leaves the file"
             )));
         }
         if rewrites {
@@ -824,7 +828,7 @@ impl DeployManager {
         }
         Err(Error::new(format!(
             "nothing was changed: the installed service does not start the selected release, but: {}. Run once: \
-             teamclaude deploy install <git-url> --ref <ref>",
+             teamrouter deploy install <git-url> --ref <ref>",
             safe_line(&start.argv, 300)
         )))
     }
@@ -858,7 +862,7 @@ fn install_binary(source: &str, target: &str) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     if !std::path::Path::new(source).is_absolute() || !is_executable(source) {
         return Err(Error::new(format!(
-            "TEAMCLAUDE_{BINARY_SOURCE} must be the absolute path of an executable file: {source}"
+            "TEAMROUTER_{BINARY_SOURCE} must be the absolute path of an executable file: {source}"
         )));
     }
     let directory = dirname(target);
@@ -883,12 +887,12 @@ impl DeployManager {
         }
         let layout = self.layout();
         if layout.platform != "linux" && layout.platform != "darwin" {
-            return Err(Error::new(format!("teamclaude deploy supports Linux and macOS, not {}", layout.platform)));
+            return Err(Error::new(format!("teamrouter deploy supports Linux and macOS, not {}", layout.platform)));
         }
         layout::assert_mutation_allowed(layout, self.uid())?;
         if is_at_or_below(&layout.root, &layout.config_path) {
             return Err(Error::new(format!(
-                "TeamClaude config cannot be stored inside the deployment root: {}",
+                "TeamRouter config cannot be stored inside the deployment root: {}",
                 layout.config_path
             )));
         }
@@ -907,7 +911,7 @@ impl DeployManager {
         };
         let eligible = layout::validate_install_config(config.as_ref());
         if let Some(reason) = eligible.reason {
-            return Err(Error::new(format!("TeamClaude config is not deployable: {reason}")));
+            return Err(Error::new(format!("TeamRouter config is not deployable: {reason}")));
         }
         let bootstrap = match &self.deps.discover_bootstrap {
             Some(discover) => discover()?,
@@ -922,14 +926,14 @@ impl DeployManager {
         };
         let git = (self.run)("git", &args(&["--version"]), &RunOptions::timeout(5_000.0))?;
         if failed(git.code) {
-            return Err(Error::new("Git is required for teamclaude deploy install"));
+            return Err(Error::new("Git is required for teamrouter deploy install"));
         }
         Ok(bootstrap)
     }
 
     fn require_metadata(&self, mutation: bool) -> Result<Value> {
         let Some(metadata) = self.read_deployment()? else {
-            return Err(Error::new("Git deployment is not installed. Run: teamclaude deploy install <git-url>"));
+            return Err(Error::new("Git deployment is not installed. Run: teamrouter deploy install <git-url>"));
         };
         if mutation {
             layout::assert_mutation_allowed(self.layout(), self.uid())?;
@@ -939,7 +943,7 @@ impl DeployManager {
 
     fn log_command(&self) -> String {
         if self.layout().kind == "systemd" {
-            "teamclaude deploy logs --no-follow".into()
+            "teamrouter deploy logs --no-follow".into()
         } else {
             format!("tail -n 100 {}", self.layout().log_file.as_deref().unwrap_or("null"))
         }
@@ -1093,6 +1097,13 @@ impl DeployManager {
     pub async fn install_from(&self, remote_url: &str, git_ref: &str, switch_remote: bool) -> Result<Value> {
         let remote_url = local_source(remote_url)?;
         let bootstrap = self.preflight(&remote_url, git_ref)?;
+        // Up to 0.1.0 both had one label, and a deployment took the place of the login service.
+        let agent = crate::service::launch_agent_path(&self.layout().home);
+        if self.layout().kind == "launchd" && self.exists(&agent) {
+            return Err(Error::new(format!(
+                "the login service {agent} runs on the same config; remove it first with: teamrouter service uninstall"
+            )));
+        }
         let existing = self.read_deployment()?;
         self.require_own_start(existing.as_ref().and_then(|existing| existing["launcherPath"].as_str()), true)?;
         let recorded = existing.as_ref().map(|existing| js::string_of(&existing["remoteUrl"]));
@@ -1609,7 +1620,7 @@ impl DeployManager {
                 self.service.restore(Some(prior))?;
                 let status = self.service.status()?;
                 if !js::truthy(&status["installed"]) || (prior.was_running && !js::truthy(&status["running"])) {
-                    return Err(Error::new("The prior TeamClaude service did not restore to its recorded state"));
+                    return Err(Error::new("The prior TeamRouter service did not restore to its recorded state"));
                 }
                 restored_service = true;
             }
@@ -1698,7 +1709,7 @@ impl DeployManager {
         let mut result = report(true, true, Vec::new(), launcher_removed, restored_service);
         if !restore_npm {
             result["warning"] = json!(
-                "TeamClaude was intentionally left uninstalled; the config, state, nginx, and retained logs were \
+                "TeamRouter was intentionally left uninstalled; the config, state, nginx, and retained logs were \
                  preserved."
             );
         }

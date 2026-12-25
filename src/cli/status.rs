@@ -9,16 +9,16 @@ use super::Args;
 use crate::brand::env_var;
 use crate::claude_env::valid_port;
 use crate::clock::with_timeout;
-use crate::config::{get_config_path, home_dir, live, load_or_create_config};
+use crate::config::{get_config_path, live, load_or_create_config};
 use crate::console::write_stdout;
+use crate::control_client::control_fetch;
 use crate::error::{Error, Result};
 use crate::js::{self, truthy};
 use crate::local_ai::{local_ai_home, resolve_local_ai_config};
-use crate::login_flow::platform;
 use crate::oxinfer_install::{FetchSettings, install_oxinfer, list_installed};
-use crate::service::log_path;
+use crate::service::current_log_path;
 use crate::status_renderer::{RenderOptions, local_ai_text, render_status};
-use crate::transport::fetch::{FetchOptions, fetch};
+use crate::transport::fetch::FetchOptions;
 use crate::tui::attach::run_attach;
 use crate::tui_remote::RemoteControl;
 use crate::{console_error, console_log};
@@ -32,11 +32,11 @@ fn port_text(config: &Value) -> String {
     config["proxy"].get("port").map_or_else(|| "undefined".into(), js::string_of)
 }
 
-/// `GET /teamclaude/status` of the server on this machine, as JSON, within `timeout_ms`; `None` when it ran out.
+/// `GET /teamrouter/status` of the server on this machine, as JSON, within `timeout_ms`; `None` when it ran out.
 async fn read_status(config: &Value, timeout_ms: f64) -> Option<Result<Value>> {
-    let url = format!("http://localhost:{}/teamclaude/status", port_text(config));
+    let base = format!("http://localhost:{}", port_text(config));
     let options = FetchOptions { headers: [("x-api-key", api_key(config).as_str())].into(), ..FetchOptions::default() };
-    let exchange = async { fetch(&url, options).await?.json().await };
+    let exchange = async { control_fetch(&base, "/status", options).await?.json().await };
     with_timeout(timeout_ms, exchange).await
 }
 
@@ -67,12 +67,12 @@ pub async fn status_command(args: &Args) -> Result<i32> {
                 js::to_string(timeout_ms)
             );
             console_error!("The process may be overloaded or its event loop may be stalled.");
-            console_error!("Check the service log: {}", log_path(&home_dir().to_string_lossy(), platform()));
+            console_error!("Check the service log: {}", current_log_path());
             Ok(1)
         }
         Some(Err(err)) => {
             console_error!("Cannot connect to proxy at localhost:{}", port_text(&config));
-            console_error!("Is the server running? Start with: teamclaude server");
+            console_error!("Is the server running? Start with: teamrouter server");
             if !err.message.is_empty() {
                 console_error!("Details: {}", err.message);
             }
@@ -91,8 +91,8 @@ pub async fn local_command(args: &Args) -> Result<i32> {
         Some("install") => local_install(args, &config, &home.join("oxinfer"), &home).await,
         None | Some("status") => local_status(&config, &home).await,
         Some(_) => {
-            console_error!("Usage: teamclaude local install [--version X.Y.Z]   Download and verify oxinfer");
-            console_error!("       teamclaude local status                     Show the local AI instance");
+            console_error!("Usage: teamrouter local install [--version X.Y.Z]   Download and verify oxinfer");
+            console_error!("       teamrouter local status                     Show the local AI instance");
             Ok(1)
         }
     }
@@ -113,7 +113,7 @@ async fn local_install(args: &Args, config: &Value, root: &std::path::Path, home
     let version = args.value_of("--version").map(str::to_string).or_else(|| cfg.map(|c| c.version));
     let version = version.filter(|v| !v.is_empty()).unwrap_or_else(|| "latest".into());
     let settings = FetchSettings {
-        log: Rc::new(|line| console_log!("{}", line.strip_prefix("[TeamClaude] ").unwrap_or(line))),
+        log: Rc::new(|line| console_log!("{}", line.strip_prefix("[TeamRouter] ").unwrap_or(line))),
         ..FetchSettings::default()
     };
     match install_oxinfer(&version, root, &settings).await {
@@ -180,7 +180,7 @@ async fn local_status(config: &Value, home: &std::path::Path) -> Result<i32> {
     }
     let installs = list_installed(&home.join("oxinfer"));
     if installs.is_empty() {
-        console_log!("No oxinfer installed (teamclaude local install).");
+        console_log!("No oxinfer installed (teamrouter local install).");
     }
     for install in installs {
         console_log!(
@@ -206,7 +206,7 @@ pub async fn attach_command(_args: &Args) -> Result<i32> {
 
     // Checked before connecting: the screen needs raw-mode input.
     if !std::io::stdin().is_terminal() {
-        console_error!("teamclaude attach needs a terminal. For a one-shot readout use: teamclaude status");
+        console_error!("teamrouter attach needs a terminal. For a one-shot readout use: teamrouter status");
         return Ok(1);
     }
 
@@ -225,7 +225,7 @@ pub async fn attach_command(_args: &Args) -> Result<i32> {
         Ok(first) => first,
         Err(err) => {
             console_error!("Cannot connect to proxy at {host}:{}", port_text(&config));
-            console_error!("Is the server running? Start with: teamclaude server");
+            console_error!("Is the server running? Start with: teamrouter server");
             if !err.message.is_empty() {
                 console_error!("Details: {}", err.message);
             }

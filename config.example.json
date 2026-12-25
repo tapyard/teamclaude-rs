@@ -9,8 +9,8 @@
       { "name": "sandboxed-agent", "key": "tc-sandboxed-agent-own-secret", "scope": "inference", "weeklyUsd": 200 }
     ],
     "usageDimensions": [
-      { "name": "project", "header": "x-teamclaude-project" },
-      { "name": "ref", "header": "x-teamclaude-ref" }
+      { "name": "project", "header": "x-teamrouter-project" },
+      { "name": "ref", "header": "x-teamrouter-ref" }
     ],
     "sessionDetail": false,
     "mcp": "off",

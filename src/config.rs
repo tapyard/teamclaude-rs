@@ -14,7 +14,7 @@
 //! - *Break*: under a second file, `<lock>.steal`, published the same way: read again, remove only the text judged stale.
 //!   A guard is itself abandoned by the same rule.
 //! - *Busy*: poll every 25 ms; a new holder restarts the wait. After 20 s of one holder
-//!   (`TEAMCLAUDE_CONFIG_LOCK_WAIT_MS`), or when the lock cannot be created at all, write without it, with one warning: a
+//!   (`TEAMROUTER_CONFIG_LOCK_WAIT_MS`), or when the lock cannot be created at all, write without it, with one warning: a
 //!   writer must never hang, and its callers rely on a save that does not refuse.
 //! - *Release*: unlink, only if it still holds this writer's own text.
 
@@ -41,7 +41,7 @@ use crate::console::LineFn;
 use crate::crypto::{base64url, hex, random_bytes};
 use crate::error::{Error, Result, errno_code};
 use crate::upstream_proxy::{resolve_upstream_proxy, set_upstream_proxy};
-use crate::{console_error, console_log, env, js};
+use crate::{console_error, console_log, console_warn, env, js};
 
 /// The config the running server lives by: one object, read anew at each use, changed in place by a reload and by
 /// the TUI. It derefs to the `RefCell`: take what you need out of a borrow, never hold one across an `await`.
@@ -76,11 +76,56 @@ pub fn get_config_path() -> PathBuf {
     if let Some(path) = env_var("CONFIG").filter(|p| !p.is_empty()) {
         return path.into();
     }
+    // An existing file is used where it is and never moved: the files beside it are named after it, and the Node version finds
+    // either. A link of the old name that leads nowhere now (a disk that is not mounted) still says where the config is.
+    let (renamed, legacy) = default_config_paths();
+    let old = || is_there(&legacy) || (!is_there(&renamed) && has_files_beside(&legacy) && !has_files_beside(&renamed));
+    if !renamed.exists() && old() { legacy } else { renamed }
+}
+
+/// Where the config is when no variable says so, under the new name and under the old one.
+fn default_config_paths() -> (PathBuf, PathBuf) {
     let dir =
         env::var("XDG_CONFIG_HOME").filter(|d| !d.is_empty()).map_or_else(|| home_dir().join(".config"), PathBuf::from);
-    // The renamed file is used once it exists; a fresh install keeps the current name.
-    let renamed = dir.join(format!("{NAME}.json"));
-    if renamed.exists() { renamed } else { dir.join(format!("{LEGACY_NAME}.json")) }
+    (dir.join(format!("{NAME}.json")), dir.join(format!("{LEGACY_NAME}.json")))
+}
+
+/// A link that leads nowhere counts.
+fn is_there(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+
+/// Whether an installation left its files beside `config`, which is gone itself: deleted to start afresh, or away for the moment.
+/// A config of another name would part with them. The certificates say nothing: they are called the same for either name.
+fn has_files_beside(config: &Path) -> bool {
+    let stem = config.with_extension("").to_string_lossy().into_owned();
+    ["state.json", "usage.db", "quota-series.json", "callback.json"]
+        .iter()
+        .any(|kind| is_there(Path::new(&format!("{stem}.{kind}"))))
+        || ["crash.log", "local-ai"].iter().any(|kind| is_there(Path::new(&format!("{stem}-{kind}"))))
+}
+
+/// Say it once when there is a config of either name: one is read, and what is changed in the other does nothing.
+fn warn_of_two_configs() {
+    thread_local! {
+        static WARNED: Cell<bool> = const { Cell::new(false) };
+    }
+    if env_var("CONFIG").is_some_and(|p| !p.is_empty()) || WARNED.get() {
+        return;
+    }
+    let (renamed, legacy) = default_config_paths();
+    let real = |path: &Path| std::fs::canonicalize(path).ok();
+    // One of them may be a link to the other.
+    if let (Some(used), Some(other)) = (real(&renamed), real(&legacy))
+        && used != other
+    {
+        WARNED.set(true);
+        console_warn!(
+            "[TeamRouter] There are two configs. {} is used, {} is not read: move away the one you do not need, or name one in TEAMROUTER_CONFIG",
+            renamed.display(),
+            legacy.display()
+        );
+    }
 }
 
 /// A file named after the config, so that two configs in one directory do not share it.
@@ -165,6 +210,9 @@ pub fn load_config() -> Result<Option<Value>> {
 /// `load_config`; without `apply_proxy` the outgoing proxy is left alone, for a command that only talks to the
 /// local server.
 pub fn load_config_with(apply_proxy: bool) -> Result<Option<Value>> {
+    if apply_proxy {
+        warn_of_two_configs();
+    }
     read_json(&get_config_path())?.map(|config| config_from_file(config, apply_proxy)).transpose()
 }
 
@@ -190,7 +238,7 @@ fn apply_upstream_proxy(config: &Value) -> Result<()> {
     let resolved = resolve_upstream_proxy(config).map_err(|err| {
         let mut fatal = Error::exit(1);
         fatal.message = format!("Bad proxy setting in {}: {}", get_config_path().display(), err.message);
-        console_error!("[TeamClaude] {}", fatal.message);
+        console_error!("[TeamRouter] {}", fatal.message);
         fatal
     })?;
     set_upstream_proxy(resolved);
@@ -202,7 +250,7 @@ fn apply_upstream_proxy(config: &Value) -> Result<()> {
 pub fn reload_upstream_proxy(config: &Value) {
     if let Err(err) = resolve_upstream_proxy(config).map(set_upstream_proxy) {
         console_error!(
-            "[TeamClaude] Bad proxy setting in {}, keeping the current one: {}",
+            "[TeamRouter] Bad proxy setting in {}, keeping the current one: {}",
             get_config_path().display(),
             err.message
         );
@@ -348,7 +396,7 @@ fn warn_unsynced(unsynced: &Unsynced) {
     }
     if WARNED.with_borrow_mut(|warned| warned.insert(unsynced.dir.clone())) {
         console_error!(
-            "[TeamClaude] Could not sync the directory {} after writing in it ({}); the write landed, but may not survive a power loss",
+            "[TeamRouter] Could not sync the directory {} after writing in it ({}); the write landed, but may not survive a power loss",
             unsynced.dir.display(),
             unsynced.code
         );
@@ -545,7 +593,7 @@ async fn acquire_lock_file(lock_path: &Path) -> Option<String> {
             Ok(()) => return Some(text),
             Err(err) if !err.is("EEXIST") => {
                 console_error!(
-                    "[TeamClaude] Cannot create {} ({}); writing the config without it",
+                    "[TeamRouter] Cannot create {} ({}); writing the config without it",
                     lock_path.display(),
                     err.code().unwrap_or(&err.message)
                 );
@@ -571,7 +619,7 @@ async fn acquire_lock_file(lock_path: &Path) -> Option<String> {
                 None => "no owner pid recorded in it".into(),
             };
             console_error!(
-                "[TeamClaude] {} is still held by another process after {waited}ms; writing the config without it ({owner})",
+                "[TeamRouter] {} is still held by another process after {waited}ms; writing the config without it ({owner})",
                 lock_path.display()
             );
             return None;
@@ -600,7 +648,7 @@ impl Drop for ConfigLock {
             && remove_if_same(path, text) == Removal::Changed
         {
             console_error!(
-                "[TeamClaude] {} was replaced while this process held it; left the newer lock in place",
+                "[TeamRouter] {} was replaced while this process held it; left the newer lock in place",
                 path.display()
             );
         }
@@ -708,6 +756,7 @@ pub async fn load_config_persisting_ids(apply_proxy: bool) -> Result<Option<Valu
 /// `load_config_persisting_ids` for a reader that usually has nothing to write: only a file that lacks an id takes
 /// the lock, so that a read does not wait out another writer.
 pub async fn load_config_ensuring_ids() -> Result<Option<Value>> {
+    warn_of_two_configs();
     match read_json(&get_config_path())? {
         None => Ok(None),
         Some(raw) if account_ids_complete(&raw["accounts"]) => config_from_file(raw, true).map(Some),
@@ -1021,7 +1070,7 @@ impl<K: Clone + PartialEq + 'static, V: Clone + 'static> RetryingWriter<K, V> {
             if !(self.options.keep)(&entry.key) {
                 self.settled(&entry);
                 generation.settle(WriteOutcome::Superseded);
-                (self.options.log)(&format!("[TeamClaude] Dropped the unsaved {}: no longer configured", describe()));
+                (self.options.log)(&format!("[TeamRouter] Dropped the unsaved {}: no longer configured", describe()));
                 entry.tell_attempted();
                 return;
             }
@@ -1032,7 +1081,7 @@ impl<K: Clone + PartialEq + 'static, V: Clone + 'static> RetryingWriter<K, V> {
                 Err(err) => {
                     if failures == 0 {
                         (self.options.log)(&format!(
-                            "[TeamClaude] Could not save {} yet ({}); kept in memory, retrying",
+                            "[TeamRouter] Could not save {} yet ({}); kept in memory, retrying",
                             describe(),
                             err.message
                         ));
@@ -1059,7 +1108,7 @@ impl<K: Clone + PartialEq + 'static, V: Clone + 'static> RetryingWriter<K, V> {
                     if failures > 0 && outcome != WriteOutcome::Superseded {
                         let attempts = if failures == 1 { "attempt" } else { "attempts" };
                         (self.options.log)(&format!(
-                            "[TeamClaude] Saved {} after {failures} failed {attempts}",
+                            "[TeamRouter] Saved {} after {failures} failed {attempts}",
                             describe()
                         ));
                     }

@@ -1,4 +1,4 @@
-//! `teamclaude update` and the background update through the program itself: a copy of it lies where an installer or a person
+//! `teamrouter update` and the background update through the program itself: a copy of it lies where an installer or a person
 //! would put it, and is told of a newer version by a crates.io and a GitHub of this test (`support/published.rs`).
 #![allow(clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -37,7 +37,7 @@ impl Copy {
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.dir.path())
-            .env("TEAMCLAUDE_CONFIG", self.dir.join("config.json"))
+            .env("TEAMROUTER_CONFIG", self.dir.join("config.json"))
             .env("TC_TEST_UPDATE_PORT", published.server.port.to_string())
             .stdin(std::process::Stdio::null())
             .kill_on_drop(true);
@@ -91,30 +91,30 @@ fn newer() -> Version {
 #[tokio::test(flavor = "local")]
 async fn the_program_updates_a_copy_of_itself() {
     let published = Published::of(&newer()).await;
-    let copy = Copy::at("bin/teamclaude");
+    let copy = Copy::at("bin/teamrouter");
     let before = std::fs::metadata(&copy.program).unwrap();
-    // As /usr/local/bin/teamclaude leads to a file elsewhere.
+    // As /usr/local/bin/teamrouter leads to a file elsewhere.
     let link = copy.dir.join("link");
     std::os::unix::fs::symlink(&copy.program, &link).unwrap();
     let done = finish(copy.command(&link, &published).arg("update")).await;
     assert_eq!(done.status.code(), Some(0), "{}", done.stderr);
     let expected = format!(
         "Current version: {CURRENT}\nUpdating {CURRENT} → 9.9.9 …\n\
-         Updated to 9.9.9. Restart teamclaude to use the new version.\n"
+         Updated to 9.9.9. Restart teamrouter to use the new version.\n"
     );
     assert_eq!((done.stdout.as_str(), done.stderr.as_str()), (expected.as_str(), ""));
     assert_eq!(copy.version().await, "9.9.9\n");
     assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
     let after = std::fs::metadata(&copy.program).unwrap();
     assert_eq!((after.mode(), after.uid(), after.gid()), (before.mode(), before.uid(), before.gid()));
-    assert_eq!(copy.names(), ["teamclaude", "teamclaude.previous"]);
-    let previous = finish(Command::new(copy.dir.join("bin/teamclaude.previous")).arg("version").env_clear()).await;
+    assert_eq!(copy.names(), ["teamrouter", "teamrouter.previous"]);
+    let previous = finish(Command::new(copy.dir.join("bin/teamrouter.previous")).arg("version").env_clear()).await;
     assert!(previous.stdout.starts_with(&format!("{CURRENT}\n")), "{}", previous.stdout);
     assert_eq!(
         published.asked(),
         [
-            "/index/te/am/teamclaude-rs".to_string(),
-            "/index/te/am/teamclaude-rs".into(),
+            "/index/te/am/teamrouter-rs".to_string(),
+            "/index/te/am/teamrouter-rs".into(),
             Published::package_path("9.9.9"),
             Published::archive_path(&newer()),
         ]
@@ -123,7 +123,7 @@ async fn the_program_updates_a_copy_of_itself() {
 
 #[tokio::test(flavor = "local")]
 async fn update_says_when_there_is_nothing_to_install_or_nobody_to_ask() {
-    let copy = Copy::at("bin/teamclaude");
+    let copy = Copy::at("bin/teamrouter");
     let published = Published::start().await;
     let nothing = copy.update(&published).await;
     assert_eq!((nothing.status.code(), nothing.stderr.as_str()), (Some(0), ""));
@@ -139,7 +139,7 @@ async fn update_says_when_there_is_nothing_to_install_or_nobody_to_ask() {
     let down = copy.update(&published).await;
     assert_eq!(down.status.code(), Some(1));
     assert_eq!(down.stderr, "Could not reach crates.io to check for updates: crates.io answered 503\n");
-    assert_eq!(copy.names(), ["teamclaude"]);
+    assert_eq!(copy.names(), ["teamrouter"]);
     // It is a question, not a start: no config comes of it.
     assert!(!copy.dir.join("config.json").exists());
 }
@@ -148,15 +148,15 @@ async fn update_says_when_there_is_nothing_to_install_or_nobody_to_ask() {
 async fn a_failed_update_leaves_the_program_and_names_the_reason() {
     let version = newer();
     let published = Published::of(&version).await;
-    let copy = Copy::at("bin/teamclaude");
+    let copy = Copy::at("bin/teamrouter");
     let bin = copy.program.parent().unwrap();
     std::fs::set_permissions(bin, std::fs::Permissions::from_mode(0o555)).unwrap();
     let refused = copy.update(&published).await;
     std::fs::set_permissions(bin, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(refused.status.code(), Some(1));
     let expected = format!(
-        "Update failed: {} is not writable for this user; run: sudo teamclaude update.\n\
-         The releases are at https://github.com/tapyard/teamclaude-rs/releases\n",
+        "Update failed: {} is not writable for this user; run: sudo teamrouter update.\n\
+         The releases are at https://github.com/tapyard/teamrouter-rs/releases\n",
         std::fs::canonicalize(bin).unwrap().display()
     );
     assert_eq!(refused.stderr, expected);
@@ -170,7 +170,7 @@ async fn a_failed_update_leaves_the_program_and_names_the_reason() {
     let full = finish(&mut limited).await;
     assert_eq!(full.status.code(), Some(1), "{}", full.stdout);
     assert!(full.stderr.starts_with("Update failed: EFBIG"), "{}", full.stderr);
-    assert_eq!(copy.names(), ["teamclaude"]);
+    assert_eq!(copy.names(), ["teamrouter"]);
     assert!(copy.version().await.starts_with(CURRENT));
 }
 
@@ -181,34 +181,34 @@ async fn an_update_that_was_killed_halfway_is_made_good_by_the_next() {
     let path = Published::archive_path(&version);
     let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n", version.archive.len());
     published.put(&path, Reply::raw(head).then_raw(version.archive[..50].to_vec()).stall());
-    let copy = Copy::at("bin/teamclaude");
+    let copy = Copy::at("bin/teamrouter");
     let mut child =
         start(copy.command(&copy.program, &published).arg("update").stdout(std::process::Stdio::null())).await;
     eventually("the download", || published.asked().contains(&path)).await;
     eventually("the first bytes", || copy.names().len() == 2).await;
     child.kill().await.unwrap();
-    assert!(copy.names()[0].starts_with(".teamclaude-update-"), "{:?}", copy.names());
+    assert!(copy.names()[0].starts_with(".teamrouter-update-"), "{:?}", copy.names());
     assert!(copy.version().await.starts_with(CURRENT));
 
     published.publish(&version);
     let done = copy.update(&published).await;
     assert_eq!(done.status.code(), Some(0), "{}", done.stderr);
-    assert_eq!(copy.names(), ["teamclaude", "teamclaude.previous"]);
+    assert_eq!(copy.names(), ["teamrouter", "teamrouter.previous"]);
 }
 
 /// A stand-in for cargo, which notes how it was called and leaves a new program in the root.
 const CARGO: &str = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$HOME/cargo.log"
-rm -f "$HOME/.cargo/bin/teamclaude"
-printf '#!/bin/sh\necho 9.9.9\n' > "$HOME/.cargo/bin/teamclaude"
-chmod 755 "$HOME/.cargo/bin/teamclaude"
+rm -f "$HOME/.cargo/bin/teamrouter"
+printf '#!/bin/sh\necho 9.9.9\n' > "$HOME/.cargo/bin/teamrouter"
+chmod 755 "$HOME/.cargo/bin/teamrouter"
 "#;
 
 fn installed_by_cargo(source: &str) -> Copy {
-    let copy = Copy::at(".cargo/bin/teamclaude");
-    let package = format!("teamclaude-rs {CURRENT} ({source})");
-    let record = json!({"installs": {package: {"version_req": null, "bins": ["teamclaude"]}}});
-    copy.dir.write(".cargo/.crates2.json", teamclaude::js::stringify(&record));
+    let copy = Copy::at(".cargo/bin/teamrouter");
+    let package = format!("teamrouter-rs {CURRENT} ({source})");
+    let record = json!({"installs": {package: {"version_req": null, "bins": ["teamrouter"]}}});
+    copy.dir.write(".cargo/.crates2.json", teamrouter::js::stringify(&record));
     let cargo = copy.dir.write(".cargo/bin/cargo", CARGO);
     std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
     support::runnable(&cargo);
@@ -224,7 +224,7 @@ async fn update_of_a_copy_that_cargo_installed_runs_cargo() {
     assert_eq!(result.status.code(), Some(0), "{}", result.stderr);
     assert!(result.stdout.contains("\nUpdated to 9.9.9."), "{}", result.stdout);
     let root = std::fs::canonicalize(copy.dir.join(".cargo")).unwrap();
-    let expected = format!("install --locked --registry crates-io --root {} teamclaude-rs@=9.9.9\n", root.display());
+    let expected = format!("install --locked --registry crates-io --root {} teamrouter-rs@=9.9.9\n", root.display());
     assert_eq!(copy.dir.read("cargo.log"), expected);
     assert!(!published.asked().iter().any(|path| path.starts_with("/releases/")), "cargo builds it");
 }
@@ -232,11 +232,11 @@ async fn update_of_a_copy_that_cargo_installed_runs_cargo() {
 #[tokio::test(flavor = "local")]
 async fn a_copy_with_a_way_of_its_own_is_told_so_and_nothing_is_asked() {
     let published = Published::of(&newer()).await;
-    let elsewhere = installed_by_cargo("path+file:///home/me/teamclaude-rs");
-    let checkout = Copy::at("release/bin/teamclaude");
+    let elsewhere = installed_by_cargo("path+file:///home/me/teamrouter-rs");
+    let checkout = Copy::at("release/bin/teamrouter");
     // A release of a deployment is a detached worktree: `.git` is a file.
     checkout.dir.write("release/.git", "gitdir: ../repo/.git/worktrees/release\n");
-    let built = Copy::at("target/release/teamclaude");
+    let built = Copy::at("target/release/teamrouter");
     built.dir.write("target/CACHEDIR.TAG", "# This file is a cache directory tag created by cargo.\n");
     for (copy, expected) in
         [(&elsewhere, "elsewhere than crates.io"), (&checkout, "`git pull`"), (&built, "lies in a build tree")]
@@ -260,7 +260,7 @@ fn config(port: u16, upstream: u16) -> Value {
 
 async fn status(port: u16) -> Option<Value> {
     tokio::net::TcpStream::connect(("127.0.0.1", port)).await.ok()?;
-    let answer = get(port, "/teamclaude/status", &[("x-api-key", "tc-test")]).await;
+    let answer = get(port, "/teamrouter/status", &[("x-api-key", "tc-test")]).await;
     Some(answer.json()["server"].clone())
 }
 
@@ -288,9 +288,9 @@ async fn a_headless_server_updates_its_file_while_it_serves_and_goes_on_as_it_is
     let archive = Published::archive_path(&version);
     let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n", version.archive.len());
     published.put(&archive, Reply::raw(head).wait(&gate).then_raw(version.archive.clone()));
-    let copy = Copy::at("bin/teamclaude");
+    let copy = Copy::at("bin/teamrouter");
     let port = closed_port().await;
-    copy.dir.write("config.json", teamclaude::js::stringify(&config(port, closed_port().await)));
+    copy.dir.write("config.json", teamrouter::js::stringify(&config(port, closed_port().await)));
     let output = copy.dir.join("server.log");
     let mut server = copy.command(&copy.program, &published);
     server.args(["server", "--headless"]).stdout(log(&output)).stderr(log(&output));
@@ -298,15 +298,15 @@ async fn a_headless_server_updates_its_file_while_it_serves_and_goes_on_as_it_is
     let first = started(port).await;
     // What clients read as the version is the original's, whose features they ask about.
     assert_eq!((&first["version"], &first["versionLabel"]), (&json!("1.1.34"), &json!(CURRENT)));
-    assert_eq!(first["implementation"], json!({"name": "teamclaude-rs", "version": CURRENT}));
+    assert_eq!(first["implementation"], json!({"name": "teamrouter-rs", "version": CURRENT}));
     assert_eq!(first["updateAvailable"], false);
 
     eventually("the download", || published.asked().contains(&archive)).await;
     assert_eq!(started(port).await["pid"], first["pid"], "it answers while the download hangs");
     gate.open();
     let said = || copy.dir.read("server.log");
-    eventually("the update", || said().contains("[TeamClaude] Updated to 9.9.9. Restart teamclaude")).await;
-    assert!(said().contains(&format!("[TeamClaude] Updating {CURRENT} → 9.9.9…")), "{}", said());
+    eventually("the update", || said().contains("[TeamRouter] Updated to 9.9.9. Restart teamrouter")).await;
+    assert!(said().contains(&format!("[TeamRouter] Updating {CURRENT} → 9.9.9…")), "{}", said());
     assert_eq!(copy.version().await, "9.9.9\n");
     assert_eq!(started(port).await, {
         let mut same = first.clone();
@@ -317,10 +317,10 @@ async fn a_headless_server_updates_its_file_while_it_serves_and_goes_on_as_it_is
     child.kill().await.unwrap();
 
     // Off by the config, with a version known to be newer: only the mark is left.
-    std::fs::rename(copy.dir.join("bin/teamclaude.previous"), &copy.program).unwrap();
+    std::fs::rename(copy.dir.join("bin/teamrouter.previous"), &copy.program).unwrap();
     let mut off = config(port, closed_port().await);
     off["autoUpdate"] = json!(false);
-    copy.dir.write("config.json", teamclaude::js::stringify(&off));
+    copy.dir.write("config.json", teamrouter::js::stringify(&off));
     let asked = published.asked().len();
     let mut child = start(&mut server).await;
     assert_eq!(started(port).await["updateAvailable"], true);
@@ -329,18 +329,18 @@ async fn a_headless_server_updates_its_file_while_it_serves_and_goes_on_as_it_is
     assert_eq!(said().matches("Updating").count(), 1);
 }
 
-/// `teamclaude run` looks once a day after the session; a copy it may not write gets a line.
+/// `teamrouter run` looks once a day after the session; a copy it may not write gets a line.
 #[tokio::test(flavor = "local")]
 async fn run_updates_after_the_session_and_only_says_so_where_it_may_not_write() {
     let published = Published::of(&newer()).await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     for (mode, expected) in [
-        (0o555, format!("[TeamClaude] Update available: {CURRENT} → 9.9.9. Run: sudo teamclaude update\n")),
-        (0o755, "[TeamClaude] Updated to 9.9.9. Restart teamclaude to use the new version.\n".to_string()),
+        (0o555, format!("[TeamRouter] Update available: {CURRENT} → 9.9.9. Run: sudo teamrouter update\n")),
+        (0o755, "[TeamRouter] Updated to 9.9.9. Restart teamrouter to use the new version.\n".to_string()),
     ] {
-        let copy = Copy::at("bin/teamclaude");
-        copy.dir.write("config.json", teamclaude::js::stringify(&config(port, port)));
+        let copy = Copy::at("bin/teamrouter");
+        copy.dir.write("config.json", teamrouter::js::stringify(&config(port, port)));
         let claude = copy.dir.write("tools/claude", "#!/bin/sh\nexit 5\n");
         std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
         support::runnable(&claude);
@@ -354,6 +354,29 @@ async fn run_updates_after_the_session_and_only_says_so_where_it_may_not_write()
     }
 }
 
+/// A copy cargo installed under the old name of the package cannot be replaced: it is told what to do, and nothing is asked.
+#[tokio::test(flavor = "local")]
+async fn a_copy_of_the_old_package_is_told_the_steps_in_their_order() {
+    let published = Published::of(&newer()).await;
+    let copy = Copy::at("bin/teamclaude");
+    let package = "teamclaude-rs 0.2.0 (registry+https://github.com/rust-lang/crates.io-index)";
+    copy.dir.write(".crates2.json", json!({"installs": {package: {"bins": ["teamclaude"]}}}).to_string());
+    let done = copy.update(&published).await;
+    assert_eq!((done.status.code(), done.stderr.as_str()), (Some(0), ""));
+    let link = format!("ln -s teamrouter {}", std::fs::canonicalize(&copy.program).unwrap().display());
+    let mut rest = done.stdout.as_str();
+    for step in [
+        "\n  cargo install teamrouter-rs --locked\n",
+        "\n  teamrouter service install ",
+        "\n  teamrouter alias --install ",
+        "\n  cargo uninstall teamclaude-rs ",
+        &format!("\n  {link} "),
+    ] {
+        let at = rest.find(step).unwrap_or_else(|| panic!("no {step:?} in {rest:?} of {}", done.stdout));
+        rest = &rest[at + step.len() - 1..];
+    }
+}
+
 /// `service print` writes the unit for this very file and touches nothing.
 #[tokio::test(flavor = "local")]
 async fn service_print_names_the_program_itself() {
@@ -361,7 +384,7 @@ async fn service_print_names_the_program_itself() {
     let printed = spawn::run(&dir, &["service", "print"]).await;
     assert_eq!(printed.status.code(), Some(0), "{}", printed.stderr);
     assert!(printed.stdout.contains("server --headless"), "{}", printed.stdout);
-    assert!(printed.stdout.contains("teamclaude"), "{}", printed.stdout);
-    assert!(printed.stdout.contains("TEAMCLAUDE_CONFIG="), "{}", printed.stdout);
+    assert!(printed.stdout.contains("teamrouter"), "{}", printed.stdout);
+    assert!(printed.stdout.contains("TEAMROUTER_CONFIG="), "{}", printed.stdout);
     assert!(!dir.join(".config/systemd").exists());
 }

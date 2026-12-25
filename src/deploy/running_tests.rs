@@ -24,7 +24,7 @@ fn the_start_command_is_read_with_its_drop_ins() {
     let command = Some("/usr/local/bin/teamclaude");
     assert!(start.starts_the_selected(&l, None));
     assert!(at("/usr/bin/node", "/usr/bin/node /opt/teamclaude/current/src/index.js").starts_the_selected(&l, None));
-    assert!(at("/usr/local/bin/teamclaude", "teamclaude server").starts_the_selected(&l, command));
+    assert!(at("/usr/local/bin/teamclaude", "teamrouter server").starts_the_selected(&l, command));
     for other in ["/usr/local/bin/tc-dropin", "/opt/teamclaude/releases/old/bin/teamclaude", "/usr/bin/node"] {
         assert!(!at(other, &format!("{other} server")).starts_the_selected(&l, command), "{other}");
     }

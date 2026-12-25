@@ -1,15 +1,15 @@
 [package]
-name = "teamclaude-rs"
-version = "0.1.0"
+name = "teamrouter-rs"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
-description = "Unofficial Rust port of TeamClaude: a local proxy for Claude Code and Codex that pools your own Claude and ChatGPT accounts and moves on to the next one when a quota runs out"
-repository = "https://github.com/tapyard/teamclaude-rs"
+description = "TeamRouter, formerly teamclaude-rs. Unofficial Rust port of TeamClaude: a local proxy for Claude Code and Codex that pools your own Claude and ChatGPT accounts and moves on to the next one when a quota runs out"
+repository = "https://github.com/tapyard/teamrouter-rs"
 readme = "README.md"
 keywords = ["claude", "claude-code", "codex", "anthropic", "proxy"]
 categories = ["command-line-utilities", "network-programming"]
-default-run = "teamclaude"
+default-run = "teamrouter"
 # What it takes to build and install the program, and the checksums its updater reads (src/updater/source.rs). The tests need
 # files that are not here, so they stay in the repository.
 include = [
@@ -24,7 +24,7 @@ include = [
   "/CHANGELOG.md",
 ]
 
-# `cargo binstall teamclaude-rs`: the archives of the GitHub release (scripts/release-binaries.sh names them). quick-install would
+# `cargo binstall teamrouter-rs`: the archives of the GitHub release (scripts/release-binaries.sh names them). quick-install would
 # take a third party's build.
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ version }-{ target }.tar.gz"
@@ -33,11 +33,11 @@ pkg-fmt = "tgz"
 disabled-strategies = ["quick-install"]
 
 [lib]
-name = "teamclaude"
+name = "teamrouter"
 doctest = false
 
 [[bin]]
-name = "teamclaude"
+name = "teamrouter"
 path = "src/main.rs"
 test = false
 

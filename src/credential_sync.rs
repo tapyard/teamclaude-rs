@@ -1,7 +1,7 @@
 //! Keeping credentials level with the callback.net store (`src/credential-sync.js`).
 //!
 //! A pooled OAuth token lives a few days and then needs a sign-in on every machine that holds a copy. With this install
-//! signed in (`teamclaude callback login`), each OAuth account's tokens are also kept in the user's store there
+//! signed in (`teamrouter callback login`), each OAuth account's tokens are also kept in the user's store there
 //! (`User/Credential`, one row per account), and every signed-in install follows it.
 //!
 //! - A *pass* (at start, on reload, daily) lists the rows. A row without an account here becomes one; a newer token
@@ -390,7 +390,7 @@ impl CredentialSync {
         }
         if let Err(err) = self.reconcile(reason, &mut result).await {
             let why = said(&err, 200);
-            self.log(format!("[TeamClaude] callback.net sync ({reason}) failed: {why}"));
+            self.log(format!("[TeamRouter] callback.net sync ({reason}) failed: {why}"));
             self.last_error.replace(Some(why));
             return Err(err);
         }
@@ -399,7 +399,7 @@ impl CredentialSync {
         let SyncResult { adopted, pushed, created, added, evicted, expired, emptied, .. } = result;
         if adopted + pushed + created + added + evicted + expired + emptied > 0 {
             self.log(format!(
-                "[TeamClaude] callback.net sync ({reason}): {adopted} adopted, {pushed} updated, {created} stored, {added} added, {evicted} removed, {expired} tombstones expired, {emptied} emptied"
+                "[TeamRouter] callback.net sync ({reason}): {adopted} adopted, {pushed} updated, {created} stored, {added} added, {evicted} removed, {expired} tombstones expired, {emptied} emptied"
             ));
         }
         Ok(result)
@@ -438,7 +438,7 @@ impl CredentialSync {
             if let Some(at) = row.deleted_at {
                 // A sign-in since would have replaced the tombstone, so the account here is a copy to drop.
                 self.log(format!(
-                    "[TeamClaude] Account \"{}\" was removed on another install ({}); removing it here",
+                    "[TeamRouter] Account \"{}\" was removed on another install ({}); removing it here",
                     shown(&account),
                     date::iso_string(at)
                 ));
@@ -482,7 +482,7 @@ impl CredentialSync {
             }
             result.added += 1;
             self.log(format!(
-                "[TeamClaude] Account \"{name}\" added from callback.net (signed in on {})",
+                "[TeamRouter] Account \"{name}\" added from callback.net (signed in on {})",
                 writer_of(blob)
             ));
         }
@@ -490,7 +490,7 @@ impl CredentialSync {
         for removal in self.pending() {
             if self.record_removal(&removal, 0.0).await {
                 self.log(format!(
-                    "[TeamClaude] Account \"{}\": its removal here is now recorded on callback.net",
+                    "[TeamRouter] Account \"{}\": its removal here is now recorded on callback.net",
                     removal.name
                 ));
             }
@@ -530,7 +530,7 @@ impl CredentialSync {
     /// Put a row's tokens on an account. They are not minted here, so they are not pushed back.
     fn adopt(&self, account: &AccountRef, blob: &Value, why: &str) {
         self.log(format!(
-            "[TeamClaude] Account \"{}\": taking the token renewed on {} ({why})",
+            "[TeamRouter] Account \"{}\": taking the token renewed on {} ({why})",
             shown(account),
             writer_of(blob)
         ));
@@ -593,7 +593,7 @@ impl CredentialSync {
             }
             if let Err(err) = sync.store_tokens(&account, &tokens).await {
                 sync.log(format!(
-                    "[TeamClaude] callback.net: could not store the new token for \"{}\": {}",
+                    "[TeamRouter] callback.net: could not store the new token for \"{}\": {}",
                     shown(&account),
                     said(&err, 160)
                 ));
@@ -635,7 +635,7 @@ impl CredentialSync {
             }
             sync.look_for_newer(&account).await.unwrap_or_else(|err| {
                 sync.log(format!(
-                    "[TeamClaude] callback.net: could not look for a newer token for \"{}\": {}",
+                    "[TeamRouter] callback.net: could not look for a newer token for \"{}\": {}",
                     shown(&account),
                     said(&err, 160)
                 ));
@@ -676,7 +676,7 @@ impl CredentialSync {
                 // Held: another install is renewing, and what it stores settles it.
                 if !is_locked(&err) {
                     self.log(format!(
-                        "[TeamClaude] callback.net: could not lock \"{name}\" to mark it as needing a sign-in: {}",
+                        "[TeamRouter] callback.net: could not lock \"{name}\" to mark it as needing a sign-in: {}",
                         said(&err, 120)
                     ));
                 }
@@ -685,7 +685,7 @@ impl CredentialSync {
         };
         let emptied = self.empty_locked_row(account, Row::of(&locked)).await.unwrap_or_else(|err| {
             self.log(format!(
-                "[TeamClaude] callback.net: could not mark \"{name}\" as needing a sign-in: {}",
+                "[TeamRouter] callback.net: could not mark \"{name}\" as needing a sign-in: {}",
                 said(&err, 120)
             ));
             false
@@ -708,7 +708,7 @@ impl CredentialSync {
             Tokens { refresh_token: Some(String::new()), refresh_token_expires_at: None, ..Tokens::of(rejected) };
         self.patch(&current, &account.with(described), &mark, false).await?;
         self.log(format!(
-            "[TeamClaude] Account \"{}\": its token on callback.net was rejected; emptied it there, so it waits for a sign-in or an install with a working token",
+            "[TeamRouter] Account \"{}\": its token on callback.net was rejected; emptied it there, so it waits for a sign-in or an install with a working token",
             shown(account)
         ));
         Ok(true)

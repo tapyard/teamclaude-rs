@@ -147,7 +147,7 @@ async fn only_an_auth_rejection_is_an_error() {
         m.ensure_token_fresh(0, false).await;
         assert_eq!(status(&m), AccountStatus::Error);
         let reason = first(&m).borrow().error_reason.clone().unwrap();
-        assert_eq!((reason.code.as_str(), reason.remedy.as_str()), ("refresh_rejected", "teamclaude login"));
+        assert_eq!((reason.code.as_str(), reason.remedy.as_str()), ("refresh_rejected", "teamrouter login"));
         assert_eq!(reason.detail, format!("upstream rejected its refresh token ({code})"));
     }
 }

@@ -148,7 +148,7 @@ impl AccountManager {
             self.begin_ramp(&account);
             let to = safe_line(&account.name(), 64);
             console_log!(
-                "[TeamClaude] Session pin on \"{}\" released — reclaim: the weekly quota of \"{to}\" expires in {}h (expiryRouting.reclaimHours); re-routing to \"{to}\"",
+                "[TeamRouter] Session pin on \"{}\" released — reclaim: the weekly quota of \"{to}\" expires in {}h (expiryRouting.reclaimHours); re-routing to \"{to}\"",
                 safe_line(&pinned.name(), 64),
                 to_fixed(ms_left / 3_600_000.0, 1)
             );
@@ -174,7 +174,7 @@ impl AccountManager {
         // Every session of that account moves at once.
         self.begin_ramp(&next);
         console_log!(
-            "[TeamClaude] Session pin on \"{}\" released — its weekly window rolled over; re-routing to \"{}\"",
+            "[TeamRouter] Session pin on \"{}\" released — its weekly window rolled over; re-routing to \"{}\"",
             pinned.name(),
             next.name()
         );

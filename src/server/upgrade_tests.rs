@@ -300,7 +300,7 @@ async fn a_channel_is_booked_to_its_client_once_it_is_open() {
     assert_eq!(tracker.borrow_mut().export(), json!({}));
     assert_eq!(
         lines("refused by upstream"),
-        [format!("[TeamClaude] [alice] WebSocket {PATH} refused by upstream (403)")]
+        [format!("[TeamRouter] [alice] WebSocket {PATH} refused by upstream (403)")]
     );
 
     let upstream = answering(&format!("{ACCEPT}\r\n")).await;
@@ -310,14 +310,14 @@ async fn a_channel_is_booked_to_its_client_once_it_is_open() {
     shake(&mut nobody, PATH, &[]).await;
     nobody.read_head().await.unwrap();
     eventually("the first line", || !lines("connected").is_empty()).await;
-    assert_eq!(lines("connected"), [format!("[TeamClaude] WebSocket {PATH} connected")]);
+    assert_eq!(lines("connected"), [format!("[TeamRouter] WebSocket {PATH} connected")]);
     assert_eq!(tracker.borrow_mut().export(), json!({}));
 
     let mut client = RawClient::connect(rig.port).await;
     shake(&mut client, PATH, &[alice]).await;
     client.read_head().await.unwrap();
     eventually("the second line", || lines("connected").len() == 2).await;
-    assert_eq!(lines("connected")[1], format!("[TeamClaude] [alice] WebSocket {PATH} connected"));
+    assert_eq!(lines("connected")[1], format!("[TeamRouter] [alice] WebSocket {PATH} connected"));
     let booked = tracker.borrow_mut().export()["alice"].clone();
     let count =
         |v: &Value| ["requests", "connections", "inputTokens", "outputTokens"].map(|key| v[key].as_f64().unwrap());
@@ -329,7 +329,7 @@ async fn a_channel_is_booked_to_its_client_once_it_is_open() {
     drop(client);
     eventually("the closed line", || !lines("closed (").is_empty()).await;
     let closed = lines("closed (").remove(0);
-    assert!(closed.starts_with(&format!("[TeamClaude] [alice] WebSocket {PATH} closed (")) && closed.ends_with("s)"));
+    assert!(closed.starts_with(&format!("[TeamRouter] [alice] WebSocket {PATH} closed (")) && closed.ends_with("s)"));
 }
 
 #[tokio::test(flavor = "local")]

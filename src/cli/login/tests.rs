@@ -87,7 +87,7 @@ async fn import(accounts: Value, args: &[&str], creds: &Value) -> Run {
     Run { home, code, said: output.text() }
 }
 
-/// `teamclaude login --long-lived --name <name>` (or `--token`), with `code-1` pasted.
+/// `teamrouter login --long-lived --name <name>` (or `--token`), with `code-1` pasted.
 async fn paste_login(accounts: Value, name: &str, long_lived: bool) -> Run {
     let (home, output) = home_with(&accounts);
     let args = Args::new(["login", "--name", name].map(str::to_string));
@@ -277,7 +277,7 @@ async fn an_import_of_a_rejected_token_is_not_saved_under_any_name() {
     let run = import(json!([]), &["--name", "n"], &creds).await;
     assert_eq!(run.code, 1);
     assert!(run.said.contains("Could not identify OAuth account — HTTP 401"), "{}", run.said);
-    assert!(run.said.contains("Run `teamclaude login` to get a fresh one."), "{}", run.said);
+    assert!(run.said.contains("Run `teamrouter login` to get a fresh one."), "{}", run.said);
     assert_eq!(run.saved(), json!([]));
 }
 

@@ -244,7 +244,7 @@ impl Tui {
         // A long-lived account is renewed by its own login; this one would turn it into a refreshing account.
         if long_lived {
             return self.add_log(&format!(
-                "\"{name}\" holds a long-lived token; renew it from a shell: teamclaude login --long-lived --name \"{name}\""
+                "\"{name}\" holds a long-lived token; renew it from a shell: teamrouter login --long-lived --name \"{name}\""
             ));
         }
         // One at a time: a second flow would race the first for the browser and the callback port.

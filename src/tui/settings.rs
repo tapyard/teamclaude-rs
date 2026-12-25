@@ -431,7 +431,7 @@ impl Tui {
             row(lines, &mut sel_line, "sessionTitles");
         }
         lines.push(String::new());
-        lines.push(title("Launch", "how `teamclaude run` and `env` reach the proxy when no flag says"));
+        lines.push(title("Launch", "how `teamrouter run` and `env` reach the proxy when no flag says"));
         row(lines, &mut sel_line, "clientMode");
         lines.push(String::new());
         lines.push(title("Routing", "pin model families to specific accounts, or block them outright"));

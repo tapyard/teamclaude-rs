@@ -295,7 +295,7 @@ pub fn barred_families(account: &Value, threshold: impl Fn(&str) -> f64, now: f6
 }
 
 /// `switch at 100%`, `switch 7d 90%, fable 80%`: where the account's own `switchThreshold` differs from the
-/// fleet's, in the words `teamclaude status` uses; empty otherwise.
+/// fleet's, in the words `teamrouter status` uses; empty otherwise.
 pub fn switch_threshold_tag(account: &Value, fleet_for: impl Fn(&str) -> f64) -> String {
     let diffs = switch_threshold_diffs(&account["switchThreshold"], fleet_for);
     let parts: Vec<String> = diffs

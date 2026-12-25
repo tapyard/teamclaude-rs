@@ -143,7 +143,7 @@ impl Uninterrupted {
                 while signals.recv().await.is_some() {
                     if !is_hangup {
                         console_error!(
-                            "teamclaude deploy: the releases are being switched; this ends by itself, with a rollback if the new one is not healthy"
+                            "teamrouter deploy: the releases are being switched; this ends by itself, with a rollback if the new one is not healthy"
                         );
                     }
                 }

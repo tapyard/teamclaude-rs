@@ -1,5 +1,5 @@
 //! Test support, compiled into the unit tests of the library (as `crate::support`) and into every test binary
-//! under `tests/` (as `mod support`). It names the library `teamclaude` in both.
+//! under `tests/` (as `mod support`). It names the library `teamrouter` in both.
 //!
 //! - `upstream`: a scriptable HTTP server over a raw socket, not built on the code under test;
 //! - `raw`: a raw client connection, and one-line requests;
@@ -28,6 +28,11 @@ use std::future::Future;
 use std::rc::Rc;
 
 use tokio::sync::Notify;
+
+/// What the Node program says in the words of this one: its lines and texts have the name up to 0.1.0. For recordings of it.
+pub fn renamed(text: &str) -> String {
+    text.replace("TeamClaude", "TeamRouter").replace("teamclaude ", "teamrouter ")
+}
 
 /// A point a stub waits at until the test says to go on (`test-helpers/gate.js`). The order of events is then the
 /// test's to state, where a sleep only makes it likely.
@@ -85,7 +90,7 @@ pub async fn within<F: Future>(what: &str, future: F) -> F::Output {
 /// and waiting for a socket is idle: `start_paused` in a test with real sockets makes its deadlines fire at random.
 pub async fn pass_time(ms: f64) {
     tokio::time::pause();
-    teamclaude::clock::sleep(ms).await;
+    teamrouter::clock::sleep(ms).await;
     tokio::time::resume();
 }
 

@@ -44,8 +44,8 @@ pub const SHOWCODE_REDIRECT: &str = "showcode:";
 /// server that is signed in.
 pub const CALLBACK_PHISHING_WARNING: [&str; 5] = [
     "Beware of phishing: only start a callback.net sign-in yourself, from this app",
-    "(`teamclaude callback login`), and paste the code callback.net shows only into",
-    "that same teamclaude prompt on your own machine. Never give that code to anyone,",
+    "(`teamrouter callback login`), and paste the code callback.net shows only into",
+    "that same teamrouter prompt on your own machine. Never give that code to anyone,",
     "and never approve a callback.net link someone sent you: whoever holds the code",
     "gets every account token synced there.",
 ];

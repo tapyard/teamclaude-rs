@@ -694,7 +694,7 @@ impl AccountManager {
         }
         self.rollover_held_log_at.borrow_mut().insert(key, now + 60_000.0);
         console_log!(
-            "[TeamClaude] Account \"{}\" rolled over its {window} window {why}",
+            "[TeamRouter] Account \"{}\" rolled over its {window} window {why}",
             safe_line(&account.name(), 64)
         );
     }

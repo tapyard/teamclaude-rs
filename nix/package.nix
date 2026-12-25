@@ -8,7 +8,7 @@ let
   manifest = (lib.importTOML ../Cargo.toml).package;
 in
 rustPlatform.buildRustPackage {
-  pname = "teamclaude";
+  pname = "teamrouter";
   inherit (manifest) version;
 
   # Named files only: a checkout without the flake's git filtering would copy target/ too.
@@ -33,18 +33,20 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [ makeWrapper ];
 
   postInstall = ''
-    mkdir -p $out/share/teamclaude
-    cp LICENSE README.md config.example.json $out/share/teamclaude/
+    mkdir -p $out/share/teamrouter
+    cp LICENSE README.md config.example.json $out/share/teamrouter/
 
-    wrapProgram $out/bin/teamclaude \
-      --set-default TEAMCLAUDE_DISABLE_AUTOUPDATE 1
+    wrapProgram $out/bin/teamrouter \
+      --set-default TEAMROUTER_DISABLE_AUTOUPDATE 1
+    # The name up to 0.1.0, for what calls it.
+    ln -s teamrouter $out/bin/teamclaude
   '';
 
   meta = {
     inherit (manifest) description;
     homepage = manifest.repository;
     license = lib.licenses.mit;
-    mainProgram = "teamclaude";
+    mainProgram = "teamrouter";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 }

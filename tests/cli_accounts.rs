@@ -11,8 +11,8 @@ use std::rc::Rc;
 use cli_common::{code, config_dir, run};
 use serde_json::{Value, json};
 use support::{ConnectProxy, TempDir, TempHome};
-use teamclaude::clock::now_ms;
-use teamclaude::transport::fetch::{FetchResponse, override_fetch};
+use teamrouter::clock::now_ms;
+use teamrouter::transport::fetch::{FetchResponse, override_fetch};
 
 // ── which account's credential goes where ────────────────────
 
@@ -164,12 +164,12 @@ async fn run_accounts(flags: &[&str]) -> Listed {
                 let pair = json!({"access_token": "at-new", "refresh_token": "rt-new", "expires_in": 3600});
                 return Ok(FetchResponse::json_body(200, &pair));
             }
-            Err(teamclaude::error::Error::type_error("fetch failed"))
+            Err(teamrouter::error::Error::type_error("fetch failed"))
         }
     });
-    let printed = teamclaude::console::capture();
+    let printed = teamrouter::console::capture();
     let args = ["accounts"].iter().chain(flags).map(|a| a.to_string());
-    let code = teamclaude::cli::main(teamclaude::cli::Args::new(args)).await;
+    let code = teamrouter::cli::main(teamrouter::cli::Args::new(args)).await;
     let renewals = *renewals.borrow();
     Listed { code, output: printed.text(), renewals, before, after: home.dir.read("config.json") }
 }
@@ -191,7 +191,7 @@ async fn accounts_refresh_renews_it_and_saves_the_new_pair() {
     let listed = run_accounts(&["--refresh"]).await;
     assert_eq!(listed.code, 0, "{}", listed.output);
     assert_eq!(listed.renewals, 1);
-    let row = teamclaude::js::parse(&listed.after).unwrap()["accounts"][0].clone();
+    let row = teamrouter::js::parse(&listed.after).unwrap()["accounts"][0].clone();
     assert_eq!((&row["refreshToken"], &row["accessToken"]), (&json!("rt-new"), &json!("at-new")));
 }
 
@@ -225,19 +225,19 @@ async fn the_top_level_help_documents_client_keys() {
 fn the_switch_skill_carries_its_command_argument_and_choices() {
     let skill = include_str!("../claude-code/skills/switch/SKILL.md");
     let line = |wanted: &str| skill.lines().any(|l| l == wanted);
-    assert!(line("!`teamclaude switch --session`"), "inline command that injects the session state");
-    for wanted in ["$ARGUMENTS", "AskUserQuestion", "teamclaude switch --session --stay", "verbatim"] {
+    assert!(line("!`teamrouter switch --session`"), "inline command that injects the session state");
+    for wanted in ["$ARGUMENTS", "AskUserQuestion", "teamrouter switch --session --stay", "verbatim"] {
         assert!(skill.contains(wanted), "{wanted}");
     }
-    assert!(line("allowed-tools: Bash(teamclaude switch --session *)"), "one prefix rule, no mid-rule wildcard");
-    assert!(skill.contains("`teamclaude switch --session --to '$ARGUMENTS'`"), "the arguments as one quoted word");
+    assert!(line("allowed-tools: Bash(teamrouter switch --session *)"), "one prefix rule, no mid-rule wildcard");
+    assert!(skill.contains("`teamrouter switch --session --to '$ARGUMENTS'`"), "the arguments as one quoted word");
     // The recommended move runs the server-quoted command.
     let (_, after) = skill.split_once("`move command:`").unwrap();
     assert!(after.contains("exactly as printed, character for character. Never rebuild it from the account name"));
-    let commands: Vec<&str> = skill.split('`').skip(1).step_by(2).filter(|c| c.starts_with("teamclaude ")).collect();
+    let commands: Vec<&str> = skill.split('`').skip(1).step_by(2).filter(|c| c.starts_with("teamrouter ")).collect();
     assert!(commands.len() >= 4, "{commands:?}");
     for command in commands {
-        let rest = command.strip_prefix("teamclaude switch --session");
+        let rest = command.strip_prefix("teamrouter switch --session");
         assert!(rest.is_some_and(|r| r.is_empty() || r.starts_with(' ')), "{command}");
     }
 }

@@ -327,7 +327,7 @@ impl Tui {
             Ok(file) => _ = self.activity.replace(Some(file)),
             Err(err) => {
                 let err = crate::error::Error::fs("open", path, &err);
-                console::write_stderr(&format!("[TeamClaude] activity log error: {}\n", err.message));
+                console::write_stderr(&format!("[TeamRouter] activity log error: {}\n", err.message));
             }
         }
     }
@@ -341,7 +341,7 @@ impl Tui {
         self.guard(true);
         let _ = self.term.write(&format!("{ESC}?1049h{ESC}?25l"), None);
         if let Err(err) = self.term.set_raw(true) {
-            console::write_stderr(&format!("[TeamClaude] cannot set the terminal to raw mode: {err}\n"));
+            console::write_stderr(&format!("[TeamRouter] cannot set the terminal to raw mode: {err}\n"));
         }
         let tui = Rc::downgrade(self);
         self.term.listen(Some(Rc::new(move |input| {
@@ -394,7 +394,7 @@ impl Tui {
         let report = self.saved_console.borrow().as_ref().map_or_else(|| console::current().error, |c| c.error.clone());
         let then =
             if self.o.remote { "closing the attach client" } else { "the proxy keeps running without a display" };
-        report(&format!("[TeamClaude] terminal lost ({stream}: {code}); {then}"));
+        report(&format!("[TeamRouter] terminal lost ({stream}: {code}); {then}"));
         if self.o.remote && self.running.get() {
             self.stop();
             (self.o.on_quit)();
@@ -572,7 +572,7 @@ impl Tui {
     pub fn add_log(&self, message: &str) {
         // The screen copy keeps the colour callers painted on, and only that: this list is drawn every frame.
         let scrubbed = scrub_line(message);
-        let msg = match scrubbed.strip_prefix("[TeamClaude]") {
+        let msg = match scrubbed.strip_prefix("[TeamRouter]") {
             Some(rest) => rest.trim_start_matches(crate::js::string::is_space).to_string(),
             None => scrubbed,
         };
@@ -589,7 +589,7 @@ impl Tui {
         };
         if let Some(Err(err)) = written {
             self.activity.replace(None);
-            console::write_stderr(&format!("[TeamClaude] activity log error: {err}\n"));
+            console::write_stderr(&format!("[TeamRouter] activity log error: {err}\n"));
         }
         if self.running.get() {
             self.render(false);

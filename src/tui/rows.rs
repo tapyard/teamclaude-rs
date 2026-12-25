@@ -43,7 +43,7 @@ fn time_of(v: &Value) -> Option<f64> {
 
 impl Tui {
     /// The row, then what needs saying under it: for an account out of rotation as `error` the line
-    /// `teamclaude status` prints, wrapped to the pane so the command at its end is not cut off.
+    /// `teamrouter status` prints, wrapped to the pane so the command at its end is not cut off.
     pub(crate) fn row_lines(
         &self,
         ui: &Ui,

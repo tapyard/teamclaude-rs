@@ -341,10 +341,10 @@ fn a_console_that_fails_costs_the_client_nothing() {
     let output = child().wait_with_output().unwrap();
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{said}");
-    let control = "[TeamClaude] Unhandled error: the status hook failed";
+    let control = "[TeamRouter] Unhandled error: the status hook failed";
     for line in [
-        "[TeamClaude] Unhandled error: the handler",
-        "[TeamClaude] activity hook failed while closing a request",
+        "[TeamRouter] Unhandled error: the handler",
+        "[TeamRouter] activity hook failed while closing a request",
         control,
     ] {
         assert!(said.contains(line), "no {line:?} in: {said}");

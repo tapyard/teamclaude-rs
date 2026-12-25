@@ -129,7 +129,7 @@ async fn the_status_call_carries_the_key_and_returns_the_payload() {
 // js: tui-remote.test.js:126
 #[tokio::test(flavor = "local")]
 async fn a_non_2xx_status_is_an_error() {
-    let server = fake(|route| (route == "GET /teamclaude/status").then(|| Reply::full(500, &[], "boom"))).await;
+    let server = fake(|route| (route.ends_with("/status")).then(|| Reply::full(500, &[], "boom"))).await;
     let err = session_for(&server).control.status().await.unwrap_err();
     matches(&err.message, "500");
 }
@@ -191,7 +191,7 @@ async fn a_200_from_something_else_is_not_a_switch() {
     let server =
         fake(status_and_switch(|| Reply::full(200, &[("content-type", "text/html")], "<html>hello</html>"))).await;
     let err = session_for(&server).control.switch_account("alpha").await.unwrap_err();
-    matches(&err.message, "not a teamclaude control endpoint");
+    matches(&err.message, "not a teamrouter control endpoint");
 }
 
 // js: tui-remote.test.js:184
@@ -290,7 +290,7 @@ async fn a_reply_that_is_no_status_is_a_connection_problem() {
     let session = session_for(&server);
     session.session.poll().await;
     assert!(!session.am.borrow().connected);
-    matches(&session.view.log.borrow()[0], "not a teamclaude status endpoint");
+    matches(&session.view.log.borrow()[0], "not a teamrouter status endpoint");
     assert!(session.am.borrow().accounts.is_empty());
 }
 
@@ -417,9 +417,9 @@ async fn the_client_talks_to_the_host_it_was_given() {
 // js: tui-remote.test.js:435
 #[tokio::test(flavor = "local")]
 async fn on_loopback_a_401_blames_the_port() {
-    let server = fake(|route| (route == "GET /teamclaude/status").then(|| Reply::full(401, &[], "nope"))).await;
+    let server = fake(|route| (route.ends_with("/status")).then(|| Reply::full(401, &[], "nope"))).await;
     let err = RemoteControl::new(server.port, Some("k".into())).status().await.unwrap_err();
-    matches(&err.message, "(?i)something other than teamclaude");
+    matches(&err.message, "(?i)something other than teamrouter");
     let (_guard, _) = stubbed(401, "nope");
     let err = elsewhere(Some("k")).status().await.unwrap_err();
     matches(&err.message, "(?i)rejected the proxy API key");

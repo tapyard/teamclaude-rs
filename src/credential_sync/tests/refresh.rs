@@ -464,7 +464,7 @@ fn grant(answer: Tokens) -> (crate::account_manager::Refresh, Shared<Vec<Option<
     (refresh, calls)
 }
 
-/// `teamclaude import` of an expired token renews it before it has read the profile.
+/// `teamrouter import` of an expired token renews it before it has read the profile.
 fn imported() -> Value {
     json!({"name": "imported account", "type": "oauth", "accessToken": "at-a-1", "refreshToken": "rt-a-1", "expiresAt": T0 - H})
 }

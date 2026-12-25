@@ -96,9 +96,9 @@ fn a_knob_it_cannot_read_is_named_in_a_warning() {
     assert_eq!(
         redeem_policy_warnings(&config),
         [
-            "[TeamClaude] autoRedeemMinDaysToReset is \"3d\", which is not a number of days above 0, so the minimum-days floor is off",
-            "[TeamClaude] autoRedeemMaxShare is 50, which is not a fraction strictly between 0 and 1, so the cohort share cap is off",
-            "[TeamClaude] autoRedeemMaxPerDay is 2.5, which is not a whole number above 0, so the per-day cap is off",
+            "[TeamRouter] autoRedeemMinDaysToReset is \"3d\", which is not a number of days above 0, so the minimum-days floor is off",
+            "[TeamRouter] autoRedeemMaxShare is 50, which is not a fraction strictly between 0 and 1, so the cohort share cap is off",
+            "[TeamRouter] autoRedeemMaxPerDay is 2.5, which is not a whole number above 0, so the per-day cap is off",
         ]
     );
     for (config, said) in [
@@ -130,7 +130,7 @@ fn a_floor_of_seven_days_or_more_is_kept_and_reported() {
         let config = json!({"autoRedeemMinDaysToReset": days});
         assert_eq!(redeem_policy_from(&config).min_days_to_reset, f64::from(days));
         let line = format!(
-            "[TeamClaude] autoRedeemMinDaysToReset is {days}, but an account whose 7-day weekly window has run out is always less than 7 days from its reset, so no Codex credit on such a window is redeemed automatically (the usage parser also reads a window of up to 7.7 days as weekly)"
+            "[TeamRouter] autoRedeemMinDaysToReset is {days}, but an account whose 7-day weekly window has run out is always less than 7 days from its reset, so no Codex credit on such a window is redeemed automatically (the usage parser also reads a window of up to 7.7 days as weekly)"
         );
         assert_eq!(redeem_policy_warnings(&config), [line]);
     }

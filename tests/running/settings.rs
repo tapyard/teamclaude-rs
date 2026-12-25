@@ -176,7 +176,7 @@ async fn event_logging_and_the_blocklist_change_and_fall_back_to_their_defaults(
     edit_and_reload(&server, |c| c["blockedModels"] = json!(["*zz-blocked*"])).await;
     let refused = ask(&server, "claude-zz-blocked").await;
     let error = json!({"type": "invalid_request_error",
-        "message": "Model \"claude-zz-blocked\" is blocked by teamclaude (matched \"*zz-blocked*\")."});
+        "message": "Model \"claude-zz-blocked\" is blocked by teamrouter (matched \"*zz-blocked*\")."});
     assert_eq!((refused.status, refused.json()["error"].clone()), (400, error));
     assert_eq!(status(&server).await["blockedModels"], json!(["*zz-blocked*"]));
     edit_and_reload(&server, |c| c["eventLogging"] = json!("block")).await;
@@ -294,7 +294,7 @@ async fn adaptive_scoring_changes_and_a_bad_block_leaves_it() {
         edit_and_reload(&server, |c| c["adaptiveDistribution"] = json!({"scoring": scored})).await;
         assert_eq!(scoring().await, shown, "{scored}");
     }
-    said(&server, "[TeamClaude] Bad adaptiveDistribution setting in ").await;
+    said(&server, "[TeamRouter] Bad adaptiveDistribution setting in ").await;
     edit_and_reload(&server, |c| remove(c, "adaptiveDistribution")).await;
     assert_eq!(scoring().await, "burndown");
 }
@@ -365,7 +365,7 @@ async fn switch_on_session_reset_is_read_at_the_start_and_on_a_reload() {
     const HOUR: f64 = 3_600_000.0;
     let of_a = std::cell::Cell::new(0);
     let stub = FakeUpstream::start(move |req| {
-        let at = |ms: f64| ((teamclaude::clock::now_ms() + ms) / 1000.0).floor().to_string();
+        let at = |ms: f64| ((teamrouter::clock::now_ms() + ms) / 1000.0).floor().to_string();
         let on_a = req.header("authorization") == Some("Bearer t-a");
         of_a.set(of_a.get() + u32::from(on_a));
         let (u5, r5, u7, r7) = match (on_a, of_a.get()) {

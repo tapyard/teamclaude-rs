@@ -905,7 +905,7 @@ impl ClaudeResetRedeemer {
             }
             None => s.cooldown_until = until,
         });
-        self.log(&format!("[TeamClaude] Account \"{name}\": banked reset not redeemed: {}", safe_line(reason, 160)));
+        self.log(&format!("[TeamRouter] Account \"{name}\": banked reset not redeemed: {}", safe_line(reason, 160)));
         ClaudeRedeemResult::not(&name, reason)
     }
 
@@ -1049,7 +1049,7 @@ impl ClaudeResetRedeemer {
             s.request_ids.entry(grant_id.to_string()).or_insert_with(crypto::random_uuid).clone()
         });
         if manual {
-            self.log(&format!("[TeamClaude] Manually redeeming a banked Claude reset on \"{name}\""));
+            self.log(&format!("[TeamRouter] Manually redeeming a banked Claude reset on \"{name}\""));
         } else {
             let kind = match kind {
                 Some("fable") => "Fable",
@@ -1057,7 +1057,7 @@ impl ClaudeResetRedeemer {
                 None => "usage-limit",
             };
             self.log(&format!(
-                "[TeamClaude] Redeeming a banked Claude {kind} reset on \"{name}\" — no Claude account can serve the request"
+                "[TeamRouter] Redeeming a banked Claude {kind} reset on \"{name}\" — no Claude account can serve the request"
             ));
         }
         let claim_fn = self.claim_fn.borrow().clone();
@@ -1086,7 +1086,7 @@ impl ClaudeResetRedeemer {
                 self.cool(&account, now + UNKNOWN_HOLD_MS);
                 self.hold_fleet(now + UNKNOWN_HOLD_MS);
                 self.log(&format!(
-                    "[TeamClaude] {action} on \"{name}\" got no verdict ({error}); it may have been spent, so the fleet holds off"
+                    "[TeamRouter] {action} on \"{name}\" got no verdict ({error}); it may have been spent, so the fleet holds off"
                 ));
                 let reason = format!("reset request failed ({error}); it may still have gone through");
                 return ClaudeRedeemResult { uncertain: true, ..ClaudeRedeemResult::not(&name, reason) };
@@ -1099,14 +1099,14 @@ impl ClaudeResetRedeemer {
             self.hold_fleet(now + SUCCESS_HOLD_MS);
             let cleared = verdict.cleared.join(", ");
             self.log(&format!(
-                "[TeamClaude] {} a Claude usage-limit reset on \"{name}\" — cleared {}, {} left",
+                "[TeamRouter] {} a Claude usage-limit reset on \"{name}\" — cleared {}, {} left",
                 if manual { "Manually redeemed" } else { "Redeemed" },
                 if cleared.is_empty() { "its limits" } else { &cleared },
                 verdict.resets_left.map_or_else(|| "?".into(), |n| n.to_string()),
             ));
             if self.reapply(&account, deadline).await.is_err() {
                 self.log(&format!(
-                    "[TeamClaude] Could not re-read Claude quota for \"{name}\" after the reset — it will be re-learned from traffic"
+                    "[TeamRouter] Could not re-read Claude quota for \"{name}\" after the reset — it will be re-learned from traffic"
                 ));
             }
             return ClaudeRedeemResult {
@@ -1130,7 +1130,7 @@ impl ClaudeResetRedeemer {
             Some(reason) => format!("{why}: {reason}"),
             None => why.to_string(),
         };
-        self.log(&format!("[TeamClaude] {action} on \"{name}\" declined upstream ({why}); nothing was spent"));
+        self.log(&format!("[TeamRouter] {action} on \"{name}\" declined upstream ({why}); nothing was spent"));
         ClaudeRedeemResult {
             result: Some(result),
             ..ClaudeRedeemResult::not(&name, format!("upstream declined ({why})"))

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Static (musl) release binary: target/<arch>-unknown-linux-musl/release/teamclaude.
+# Static (musl) release binary: target/<arch>-unknown-linux-musl/release/teamrouter.
 #
 #   scripts/build-release.sh                             for this machine
 #   scripts/build-release.sh aarch64-unknown-linux-musl  for the other architecture, which cannot be run here
@@ -128,7 +128,7 @@ cargo=(cargo)
 dcargo=${DCARGO:-$HOME/.local/bin/dcargo}
 if [ -x "$dcargo" ]; then cargo=("$dcargo"); if [ -x scripts/cargo.sh ]; then cargo=(scripts/cargo.sh); fi; fi
 "${cargo[@]}" build --release --locked --target "$target" "${settings[@]}" "$@"
-binary=target/$target/release/teamclaude
+binary=target/$target/release/teamrouter
 if readelf -l "$binary" 2>/dev/null | grep -q INTERP; then
   echo "$binary is not static" >&2
   exit 1

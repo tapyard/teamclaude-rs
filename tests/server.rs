@@ -1,4 +1,4 @@
-//! The program itself: `teamclaude server --headless` in front of a fake upstream.
+//! The program itself: `teamrouter server --headless` in front of a fake upstream.
 
 mod support;
 
@@ -47,7 +47,7 @@ async fn a_message_streams_through_the_running_program() {
     let exit = server.stop().await;
     assert_eq!(exit.code(), Some(0), "{}", server.output());
     assert!(server.output().contains(&format!("  Bind:       127.0.0.1:{} (localhost only)", server.port)));
-    assert!(server.output().contains("[TeamClaude] Shutting down..."));
+    assert!(server.output().contains("[TeamRouter] Shutting down..."));
 }
 
 #[tokio::test(flavor = "local")]
@@ -57,7 +57,7 @@ async fn commands_print_and_exit_as_expected() {
     // The first line is the version alone: scripts read it.
     assert_eq!(
         (version.status.code(), version.stdout.as_str()),
-        (Some(0), concat!(env!("CARGO_PKG_VERSION"), "\n", "teamclaude-rs, a port of TeamClaude 1.1.34\n"))
+        (Some(0), concat!(env!("CARGO_PKG_VERSION"), "\n", "teamrouter-rs, a port of TeamClaude 1.1.34\n"))
     );
     let unknown = support::spawn::run(&dir, &["nonsense"]).await;
     assert_eq!(unknown.status.code(), Some(1));

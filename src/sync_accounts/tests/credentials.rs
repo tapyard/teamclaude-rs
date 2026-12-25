@@ -193,7 +193,7 @@ async fn a_rotated_api_key_ends_the_hold_of_the_old_one() {
     reload(&json!([api_key("k", "sk-new")]), &config, &am).await;
     let account = am.account(0).unwrap();
     assert_eq!((account.borrow().credential.as_str(), account.borrow().credential_rejected_until), ("sk-new", None));
-    assert_eq!(printed.lines().last().unwrap(), "[TeamClaude] Updated API key for \"k\"");
+    assert_eq!(printed.lines().last().unwrap(), "[TeamRouter] Updated API key for \"k\"");
 }
 
 #[tokio::test(flavor = "local")]

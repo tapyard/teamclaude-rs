@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const project = resolve(here, '..');
 
 function parse(argv) {
-  const o = { rust: join(project, 'target/release/teamclaude'), only: 'both', against: 'rust', scenario: [], jobs: Math.max(1, Math.min(4, availableParallelism() - 2)), repeat: 1, show: 12 };
+  const o = { rust: join(project, 'target/release/teamrouter'), only: 'both', against: 'rust', scenario: [], jobs: Math.max(1, Math.min(4, availableParallelism() - 2)), repeat: 1, show: 12 };
   const need = (i) => { if (argv[i + 1] === undefined) fail(`${argv[i]} needs a value`); return argv[i + 1]; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];

@@ -1,4 +1,4 @@
-//! `teamclaude server` (`src/index.js`, 397–1340 and 4319–4431): build the parts, listen, stop in order.
+//! `teamrouter server` (`src/index.js`, 397–1340 and 4319–4431): build the parts, listen, stop in order.
 
 mod activity;
 mod credentials;
@@ -135,11 +135,11 @@ async fn load(args: &Args) -> Result<(Value, Vec<Value>)> {
     if empty && !sync_may_fill {
         console_error!("No accounts configured.\n");
         console_error!("Add an account first:");
-        console_error!("  teamclaude import           Import from Claude Code");
-        console_error!("  teamclaude login            OAuth login via browser");
-        console_error!("  teamclaude login --api      Add an API key (last resort by default; --priority <n>)");
+        console_error!("  teamrouter import           Import from Claude Code");
+        console_error!("  teamrouter login            OAuth login via browser");
+        console_error!("  teamrouter login --api      Add an API key (last resort by default; --priority <n>)");
         console_error!(
-            "  teamclaude callback login   Sign in to callback.net and take the accounts of your other installs"
+            "  teamrouter callback login   Sign in to callback.net and take the accounts of your other installs"
         );
         return Err(Error::exit(1));
     }
@@ -150,7 +150,7 @@ async fn load(args: &Args) -> Result<(Value, Vec<Value>)> {
     }
     if sync_may_fill {
         console_log!(
-            "[TeamClaude] No accounts configured; signed in to callback.net, so the credential store will be checked for them"
+            "[TeamRouter] No accounts configured; signed in to callback.net, so the credential store will be checked for them"
         );
     }
     Ok((config, accounts))
@@ -170,7 +170,7 @@ fn warn_of_models(config: &Value) {
             let name = &account["name"];
             let route = json!({"name": name, "match": models, "accounts": [name]});
             console_error!(
-                "[TeamClaude] Deprecated: account \"{}\" uses \"models\" — replace it with a routes entry: {}",
+                "[TeamRouter] Deprecated: account \"{}\" uses \"models\" — replace it with a routes entry: {}",
                 js::string_of(name),
                 js::stringify(&route)
             );
@@ -190,7 +190,7 @@ fn build_manager(config: &Value, accounts: &[Value]) -> Result<Rc<AccountManager
     // over a bad block. A reload checks it too, and keeps what is in force.
     let adaptive = validate_adaptive_config(&config["adaptiveDistribution"]).map_err(|err| {
         console_error!(
-            "[TeamClaude] Bad adaptiveDistribution setting in {}: {}",
+            "[TeamRouter] Bad adaptiveDistribution setting in {}: {}",
             get_config_path().display(),
             err.message
         );
@@ -222,11 +222,11 @@ fn usage_store(config: &Value) -> Rc<Store> {
     let store = open_usage_store(StoreOptions {
         path: get_usage_db_path(),
         sessions: proxy["usageHistorySessions"] == true,
-        on_error: Some(Rc::new(|label, err| console_error!("[TeamClaude] usage {label}: {}", err.message))),
+        on_error: Some(Rc::new(|label, err| console_error!("[TeamRouter] usage {label}: {}", err.message))),
         now: None,
     });
     if store.disabled() {
-        console_error!("[TeamClaude] usage history disabled: {}", store.reason().unwrap_or_else(|| "null".into()));
+        console_error!("[TeamRouter] usage history disabled: {}", store.reason().unwrap_or_else(|| "null".into()));
     }
     store
 }
@@ -277,7 +277,7 @@ impl Parts {
     /// affinity only when asked for, and only here: a reload must not bring an older snapshot back.
     fn restore_state(&self, persist_affinity: bool) {
         let saved = load_state().unwrap_or_else(|err| {
-            console_error!("[TeamClaude] Could not read saved state: {}", err.message);
+            console_error!("[TeamRouter] Could not read saved state: {}", err.message);
             None
         });
         let saved = saved.unwrap_or_default();
@@ -308,7 +308,7 @@ impl Parts {
             }
             state
         };
-        StatePersister::new(read, |err| console_error!("[TeamClaude] Failed to save quota state: {}", err.message))
+        StatePersister::new(read, |err| console_error!("[TeamRouter] Failed to save quota state: {}", err.message))
     }
 
     /// The way round 429s that key on this host's address; without a key it does nothing.
@@ -322,7 +322,7 @@ impl Parts {
         if key.is_some() {
             let done = self.sx.configure(key.as_deref(), SxMode::parse(mode.as_deref())).await;
             if !done.ok {
-                console_error!("[TeamClaude] sx.org disabled: {}", done.error.unwrap_or_default());
+                console_error!("[TeamRouter] sx.org disabled: {}", done.error.unwrap_or_default());
             }
         } else if mode.is_some() {
             self.sx.set_mode(SxMode::parse(mode.as_deref())).await;
@@ -339,7 +339,7 @@ impl Parts {
         }
         let hosts = mitm_hosts(&self.config.borrow());
         if let Err(err) = ensure_certs(&hosts, false).await {
-            console_error!("[TeamClaude] Could not renew the MITM certificate: {}", err.message);
+            console_error!("[TeamRouter] Could not renew the MITM certificate: {}", err.message);
         }
     }
 
@@ -351,7 +351,7 @@ impl Parts {
         let saving = save_quota_series(&get_quota_series_path(), &self.manager.quota_series.borrow());
         tokio::task::spawn_local(async move {
             if let Err(err) = saving.await {
-                console_error!("[TeamClaude] Failed to save the quota series: {}", err.message);
+                console_error!("[TeamRouter] Failed to save the quota series: {}", err.message);
             }
         });
     }
@@ -552,7 +552,7 @@ async fn serve(args: &Args) -> Result<i32> {
         }
         title.stop();
         if tui.is_none() {
-            console_log!("\n[TeamClaude] Shutting down...");
+            console_log!("\n[TeamRouter] Shutting down...");
         }
         parts.prober.stop();
         credit_monitor.stop();
@@ -594,7 +594,7 @@ async fn shut_down(
             closing.close();
             if let Some(seconds) = drain_seconds {
                 console_log!(
-                    "[TeamClaude] Draining: refusing new requests, waiting up to {}s for {} in-flight request(s); signal again to stop waiting",
+                    "[TeamRouter] Draining: refusing new requests, waiting up to {}s for {} in-flight request(s); signal again to stop waiting",
                     js::to_string(seconds),
                     admitted.status().in_flight
                 );
@@ -627,7 +627,7 @@ async fn shut_down(
     stop.barrier_seconds = SHUTDOWN_TOKEN_BARRIER_SECONDS;
     for account in graceful_stop(stop).await.unsaved {
         console_error!(
-            "[TeamClaude] The refreshed token of \"{}\" could not be saved before exit; the account may need: teamclaude login",
+            "[TeamRouter] The refreshed token of \"{}\" could not be saved before exit; the account may need: teamrouter login",
             safe_line(&account.name(), 64)
         );
     }
@@ -639,7 +639,7 @@ fn warn_of_drain_timeout(config: &Value) {
     let set = &config["proxy"]["drainTimeoutSeconds"];
     if !set.is_null() && js::number_of(set) != 0.0 && resolve_drain_timeout_seconds(config).is_none() {
         console_error!(
-            "[TeamClaude] proxy.drainTimeoutSeconds must be a positive number of seconds; it is ignored, and SIGTERM stops at once"
+            "[TeamRouter] proxy.drainTimeoutSeconds must be a positive number of seconds; it is ignored, and SIGTERM stops at once"
         );
     }
 }
@@ -649,7 +649,7 @@ fn warn_of_unread_spend(config: &Value, accounts: &[AccountRef]) {
     let probing = seconds(&config["quotaProbeSeconds"]) > 0.0;
     if !probing && accounts.iter().any(|a| a.borrow().max_spend.is_some()) {
         console_error!(
-            "[TeamClaude] accounts[].maxSpend is set but the quota probe is off (quotaProbeSeconds = 0) — the spend figure it is judged against is only refreshed by the probe, so the cap only binds after a manual `p` refresh; run `teamclaude probe <seconds>`"
+            "[TeamRouter] accounts[].maxSpend is set but the quota probe is off (quotaProbeSeconds = 0) — the spend figure it is judged against is only refreshed by the probe, so the cap only binds after a manual `p` refresh; run `teamrouter probe <seconds>`"
         );
     }
 }
@@ -659,10 +659,10 @@ fn announce_egress() {
     let egress = get_upstream_proxy();
     if let Some(proxy) = &egress.proxy {
         let via = egress.source.strip_prefix("env:").map(|name| format!(" (from {name})")).unwrap_or_default();
-        console_log!("[TeamClaude] Upstream proxy: {}{via}", describe_proxy(Some(proxy)));
+        console_log!("[TeamRouter] Upstream proxy: {}{via}", describe_proxy(Some(proxy)));
     } else if let Some(dropped) = describe_self_proxy(&egress) {
-        // Almost always a shell that ran `eval "$(teamclaude env)"` before starting the server.
-        console_log!("[TeamClaude] Upstream proxy: direct — {dropped}");
+        // Almost always a shell that ran `eval "$(teamrouter env)"` before starting the server.
+        console_log!("[TeamRouter] Upstream proxy: direct — {dropped}");
     }
 }
 
@@ -677,7 +677,7 @@ fn print_banner(config: &Value, accounts: &[Value], bind_host: &str, port: u16) 
     let upstream = if truthy(upstream) { js::string_of(upstream) } else { DEFAULT_UPSTREAM.into() };
     console_log!("");
     console_log!("{line}");
-    console_log!("  TeamClaude Proxy");
+    console_log!("  TeamRouter Proxy");
     console_log!("{line}");
     console_log!("  Bind:       {bind_host}:{port} {reach}");
     console_log!("  Accounts:   {}", accounts.len());
@@ -688,8 +688,8 @@ fn print_banner(config: &Value, accounts: &[Value], bind_host: &str, port: u16) 
         console_log!("  [{}] {} ({})", i + 1, js::string_of(&account["name"]), js::string_of(&account["type"]));
     }
     console_log!("");
-    console_log!("  Run Claude through proxy:  teamclaude run");
-    console_log!("  Show env vars:             teamclaude env");
+    console_log!("  Run Claude through proxy:  teamrouter run");
+    console_log!("  Show env vars:             teamrouter env");
     console_log!("{line}");
     console_log!("");
 }
@@ -700,9 +700,9 @@ fn remind_of_phishing() {
     if !matches!(load_callback_token(), Ok(Some(_))) {
         return;
     }
-    console_log!("[TeamClaude] Signed in to callback.net: account tokens are synced to your credential store there.");
+    console_log!("[TeamRouter] Signed in to callback.net: account tokens are synced to your credential store there.");
     for line in CALLBACK_PHISHING_WARNING {
-        console_log!("[TeamClaude] {line}");
+        console_log!("[TeamRouter] {line}");
     }
 }
 
@@ -745,16 +745,16 @@ impl Signals {
 fn report_listen_error(err: &Error, port: u16) -> Error {
     match err.code() {
         Some("EADDRINUSE") => {
-            console_error!("[TeamClaude] Port {port} is already in use.");
-            console_error!("Another TeamClaude proxy may already be running.");
-            console_error!("Check the existing server with: teamclaude status");
+            console_error!("[TeamRouter] Port {port} is already in use.");
+            console_error!("Another TeamRouter proxy may already be running.");
+            console_error!("Check the existing server with: teamrouter status");
             console_error!("Find the listener with: lsof -nP -iTCP:{port} -sTCP:LISTEN");
         }
         Some("EACCES") => {
-            console_error!("[TeamClaude] Permission denied while listening on port {port}.");
-            console_error!("Choose a non-privileged port in the TeamClaude config.");
+            console_error!("[TeamRouter] Permission denied while listening on port {port}.");
+            console_error!("Choose a non-privileged port in the TeamRouter config.");
         }
-        _ => console_error!("[TeamClaude] Failed to listen on port {port}: {}", err.message),
+        _ => console_error!("[TeamRouter] Failed to listen on port {port}: {}", err.message),
     }
     Error::exit(1)
 }

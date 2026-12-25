@@ -67,7 +67,7 @@ fn collect() -> (Rc<RefCell<Vec<String>>>, LineFn) {
     (lines, Rc::new(move |line| sink.borrow_mut().push(line.to_string())))
 }
 
-const REPORT: &str = "[TeamClaude] ERROR: the token renewal for \"a\" (its grant or its save) was still in progress when the shutdown budget ran out; its rotation may be lost. If the account cannot renew after the restart, run: teamclaude login";
+const REPORT: &str = "[TeamRouter] ERROR: the token renewal for \"a\" (its grant or its save) was still in progress when the shutdown budget ran out; its rotation may be lost. If the account cannot renew after the restart, run: teamrouter login";
 
 fn refresh_token(m: &AccountManager) -> Option<String> {
     m.account(0).unwrap().borrow().refresh_token.clone()
@@ -281,7 +281,7 @@ async fn a_slow_save_is_spent_from_the_drain() {
     assert!((20_000.0..=20_002.0).contains(&said[0].0), "{}", said[0].0);
     assert_eq!(
         said[0].1,
-        "[TeamClaude] Drain deadline reached with 2 request(s) still in flight; going on with the shutdown"
+        "[TeamRouter] Drain deadline reached with 2 request(s) still in flight; going on with the shutdown"
     );
 }
 

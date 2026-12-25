@@ -1,4 +1,4 @@
-//! Operator pins (`src/session-pins.js`): one client session held on one named account (`teamclaude switch`).
+//! Operator pins (`src/session-pins.js`): one client session held on one named account (`teamrouter switch`).
 //!
 //! Not the tracker's cache-affinity pins. The account is stored by name and resolved per request, since a reload
 //! can renumber accounts. In memory only and bounded.

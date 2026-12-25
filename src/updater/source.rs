@@ -17,17 +17,20 @@ use crate::transport::fetch::{FetchResponse, Redirect};
 use crate::upstream_fetch::{UpstreamOptions, proxy_fetch};
 use crate::{crypto, js};
 
-/// The package on crates.io. npm's `@karpeleslab/teamclaude` is the Node program, another one.
-pub const CRATE_NAME: &str = env!("CARGO_PKG_NAME");
+/// The package on crates.io. npm's `@karpeleslab/teamclaude` is the Node program, another one. Not `CARGO_PKG_NAME`: the last version
+/// under the old name (`LEGACY_CRATE_NAME`) is this same program, and leads here.
+pub const CRATE_NAME: &str = "teamrouter-rs";
+/// The package up to 0.2.0. It gets no more versions.
+pub const LEGACY_CRATE_NAME: &str = "teamclaude-rs";
 /// People are sent here when the updater cannot do it.
-pub const RELEASES_PAGE: &str = "https://github.com/tapyard/teamclaude-rs/releases";
+pub const RELEASES_PAGE: &str = "https://github.com/tapyard/teamrouter-rs/releases";
 
 const INDEX: &str = "https://index.crates.io";
 /// `dl` of the index's config.json; cargo appends `/{crate}/{version}/download`.
 const PACKAGES: &str = "https://static.crates.io/crates";
-const RELEASES: &str = "https://github.com/tapyard/teamclaude-rs/releases/download";
+const RELEASES: &str = "https://github.com/tapyard/teamrouter-rs/releases/download";
 /// What crates.io asks of its clients.
-const USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("teamrouter-rs/", env!("CARGO_PKG_VERSION"));
 
 const MAX_REDIRECTS: usize = 5;
 /// A line per version, some 5 KB each with these dependencies.
@@ -113,7 +116,7 @@ impl Sources {
 
     /// The releases on crates.io that may be installed. None before the first publication.
     pub async fn releases(&self, timeout_ms: f64) -> Result<Vec<Release>> {
-        // `te/am/teamclaude-rs`.
+        // `te/am/teamrouter-rs`.
         let directory = format!("{}/{}", CRATE_NAME.get(..2).unwrap_or(""), CRATE_NAME.get(2..4).unwrap_or(""));
         let mut response = self.get(&format!("{}/{directory}/{CRATE_NAME}", self.index), timeout_ms).await?;
         // What cargo takes for "no such crate".

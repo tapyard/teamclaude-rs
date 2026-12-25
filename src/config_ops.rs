@@ -161,7 +161,7 @@ pub fn threshold_table(value: &Value) -> Map<String, Value> {
     match value {
         // Only a hand edit produces an array. Spread, it became a bucket named "0" that nothing asks about.
         Value::Array(_) => console_error!(
-            "[TeamClaude] switchThreshold is an array in the config — expected a number or an object keyed by bucket; using the default"
+            "[TeamRouter] switchThreshold is an array in the config — expected a number or an object keyed by bucket; using the default"
         ),
         Value::Object(buckets) => {
             for (bucket, threshold) in buckets {

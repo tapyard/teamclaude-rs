@@ -5,7 +5,7 @@
 //! is by hand (`kind`); a checkout, a deployment, a container image and the Nix store have ways of their own.
 //!
 //! The index is asked at most once a day, and the answer is kept in a small file next to the config, so that the usual
-//! invocation reaches no network. `TEAMCLAUDE_DISABLE_AUTOUPDATE=1` or `autoUpdate: false` turns the background part off.
+//! invocation reaches no network. `TEAMROUTER_DISABLE_AUTOUPDATE=1` or `autoUpdate: false` turns the background part off.
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use futures_util::future::LocalBoxFuture;
 use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
-use crate::safe_text::safe_line;
+use crate::safe_text::{safe_line, shell_word};
 use crate::{brand, clock, config, console_error, console_log, js};
 
 mod cargo;
@@ -27,7 +27,8 @@ mod source;
 use cargo::{CargoInstall, Tools, can_compile};
 use kind::{Kind, Surroundings, install_kind, is_checkout};
 use replace::{Outcome, install_prebuilt, is_own};
-use source::{CRATE_NAME, RELEASES_PAGE, Release, Sources, latest, prebuilt_target, release_numbers};
+pub use source::CRATE_NAME;
+use source::{LEGACY_CRATE_NAME, RELEASES_PAGE, Release, Sources, latest, prebuilt_target, release_numbers};
 
 /// The Node program on npm: `deploy` finds and restores it.
 pub const PKG_NAME: &str = "@karpeleslab/teamclaude";
@@ -211,7 +212,7 @@ fn update_available_from_cache(current: &str, cache_path: &Path) -> bool {
     cached_latest(&read_cache(cache_path)).is_some_and(|latest| compare_versions(&latest, current) > 0.0)
 }
 
-/// The same for this program, for status and the header of the TUI. A copy that `teamclaude update` would leave alone gets no
+/// The same for this program, for status and the header of the TUI. A copy that `teamrouter update` would leave alone gets no
 /// mark.
 pub fn update_available() -> bool {
     own_kind().advice().is_none() && update_available_from_cache(current_version(), &default_cache_file())
@@ -233,7 +234,7 @@ enum Asked {
     ByHand,
     /// Nobody; the server goes on meanwhile.
     ByServer,
-    /// Nobody, and `teamclaude run` returns to the prompt only afterwards.
+    /// Nobody, and `teamrouter run` returns to the prompt only afterwards.
     AfterSession,
 }
 
@@ -254,6 +255,28 @@ fn cargo_install(root: &Path, sources: &Sources, asked: Asked) -> CargoInstall {
     }
 }
 
+/// What takes a copy which cargo installed under the old name of the package to the new one, in this order: the login service and the
+/// alias start the old file until they are made again, and the last command of cargo deletes it.
+fn change_over(program: &Path) -> [(String, &'static str); 5] {
+    let program = program.to_string_lossy();
+    let word: Vec<String> = program.split('/').filter(|part| !part.is_empty()).map(shell_word).collect();
+    let plain = word.iter().all(|part| !part.starts_with('\''));
+    let program = if plain { program.into_owned() } else { shell_word(&program) };
+    [
+        (format!("cargo install {CRATE_NAME} --locked"), ""),
+        (format!("{} service install", brand::NAME), "only if you have the login service"),
+        (format!("{} alias --install", brand::NAME), "only if you have the shell alias"),
+        (format!("cargo uninstall {LEGACY_CRATE_NAME}"), "deletes this program"),
+        (format!("ln -s {} {program}", brand::NAME), "only if scripts, hooks or cron call `teamclaude`"),
+    ]
+}
+
+/// Where the steps are. In a log they would be a line to paste, and the first thing it did to the server that wrote it would be to
+/// delete its program.
+fn ask_for_steps() -> String {
+    format!("{} update", brand::LEGACY_NAME)
+}
+
 /// Install `version` over this copy, by the means of its kind.
 async fn install(kind: &Kind, version: &str, sources: &Sources, asked: Asked) -> Result<()> {
     match kind {
@@ -261,6 +284,7 @@ async fn install(kind: &Kind, version: &str, sources: &Sources, asked: Asked) ->
         Kind::File => match install_prebuilt(sources, program_path(), current_version(), version).await? {
             Outcome::Installed | Outcome::AlreadyThere => Ok(()),
         },
+        Kind::LegacyCargo => Err(Error::new(format!("`{}` prints the steps", ask_for_steps()))),
         other => Err(Error::new(other.advice().unwrap_or_default())),
     }
 }
@@ -286,6 +310,8 @@ pub struct AutoUpdate {
     /// `config.autoUpdate === false`.
     disabled_by_config: bool,
     force: bool,
+    /// Somebody waits for the end of it at a prompt.
+    at_prompt: bool,
     log: Rc<dyn Fn(&str)>,
     kind: Kind,
     uid: u32,
@@ -331,6 +357,7 @@ impl AutoUpdate {
         Self {
             disabled_by_config: config["autoUpdate"] == json!(false),
             force: false,
+            at_prompt: somebody_waits,
             log: Rc::new(|line| console_error!("{line}")),
             kind,
             uid: crate::deploy::process::current_uid(),
@@ -341,7 +368,7 @@ impl AutoUpdate {
 
 /// Why this copy is not updated in the background after all: the command to do it by hand.
 fn by_hand(kind: &Kind, info: &UpdateInfo, sources: &Sources, cache_path: &Path, asked: Asked) -> Option<String> {
-    let update = || Some("teamclaude update".to_string());
+    let update = || Some("teamrouter update".to_string());
     let entry = &read_cache(cache_path)[CRATE_NAME];
     // Not again at every start: a build that fails can take an hour to do so.
     if entry["failed"] == info.latest.as_str() && is_recent(entry, "failedAt", clock::now_ms(), DAY_MS) {
@@ -349,7 +376,8 @@ fn by_hand(kind: &Kind, info: &UpdateInfo, sources: &Sources, cache_path: &Path,
     }
     match kind {
         Kind::File if prebuilt_target().is_none() => Some(format!("cargo install --locked {CRATE_NAME}")),
-        Kind::File if !is_own(program_path()) => Some("sudo teamclaude update".into()),
+        Kind::LegacyCargo => Some(format!("{} (it prints the steps)", ask_for_steps())),
+        Kind::File if !is_own(program_path()) => Some("sudo teamrouter update".into()),
         Kind::Cargo(root) if !cargo_install(root, sources, asked).can_try() => update(),
         _ => None,
     }
@@ -364,10 +392,10 @@ pub enum AutoUpdated {
     Installed(UpdateInfo, bool),
 }
 
-/// The automatic path of startup and session end. As root it does nothing: `sudo teamclaude server` would replace programs every
-/// day, off a version fetched from the network. Whoever wants that runs `teamclaude update`.
+/// The automatic path of startup and session end. As root it does nothing: `sudo teamrouter server` would replace programs every
+/// day, off a version fetched from the network. Whoever wants that runs `teamrouter update`.
 pub async fn auto_update(options: AutoUpdate) -> AutoUpdated {
-    let AutoUpdate { disabled_by_config, force, log, kind, uid, steps } = options;
+    let AutoUpdate { disabled_by_config, force, at_prompt, log, kind, uid, steps } = options;
     if kind.advice().is_some() {
         return AutoUpdated::Skipped("kind");
     }
@@ -377,47 +405,67 @@ pub async fn auto_update(options: AutoUpdate) -> AutoUpdated {
     if uid == 0 {
         if !ROOT_WARNED.replace(true) {
             log(
-                "[TeamClaude] Auto-update is disabled when running as root. Update deliberately with: teamclaude update",
+                "[TeamRouter] Auto-update is disabled when running as root. Update deliberately with: teamrouter update",
             );
         }
         return AutoUpdated::Skipped("root");
     }
     let Some(info) = (steps.check)(force).await else { return AutoUpdated::Skipped("check-failed") };
     if !info.update_available {
+        // There will be none for the package it was installed as.
+        if kind == Kind::LegacyCargo && !at_prompt {
+            log(&format!(
+                "[TeamRouter] {LEGACY_CRATE_NAME} is {CRATE_NAME} now and gets no more versions. Run `{}` for the steps",
+                ask_for_steps()
+            ));
+        }
         return AutoUpdated::UpToDate(info);
     }
     if !is_release_version(&info.latest) {
         let shown: String = js::json::quote(&info.latest).chars().take(80).collect();
-        log(&format!("[TeamClaude] Ignoring registry \"latest\" that is not a release version: {shown}"));
+        log(&format!("[TeamRouter] Ignoring registry \"latest\" that is not a release version: {shown}"));
         return AutoUpdated::Skipped("bad-version");
     }
     if let Some(command) = (steps.by_hand)(&info) {
-        log(&format!("[TeamClaude] Update available: {} → {}. Run: {command}", info.current, info.latest));
+        log(&format!("[TeamRouter] Update available: {} → {}. Run: {command}", info.current, info.latest));
         return AutoUpdated::Notified(info);
     }
-    log(&format!("[TeamClaude] Updating {} → {}…", info.current, info.latest));
+    log(&format!("[TeamRouter] Updating {} → {}…", info.current, info.latest));
     let done = (steps.install)(info.latest.clone()).await;
     log(&match &done {
-        Ok(()) => format!("[TeamClaude] Updated to {}. Restart teamclaude to use the new version.", info.latest),
+        Ok(()) => format!("[TeamRouter] Updated to {}. Restart teamrouter to use the new version.", info.latest),
         Err(err) => {
-            format!("[TeamClaude] Auto-update failed: {}. Run manually: teamclaude update", reason(err))
+            format!("[TeamRouter] Auto-update failed: {}. Run manually: teamrouter update", reason(err))
         }
     });
     AutoUpdated::Installed(info, done.is_ok())
 }
 
-/// `teamclaude version`: the first line is the version alone, for scripts.
+/// `teamrouter version`: the first line is the version alone, for scripts.
 pub fn version_command() {
     console_log!("{}", current_version());
     console_log!("{CRATE_NAME}, a port of TeamClaude {ORIGINAL_VERSION}");
 }
 
-/// `teamclaude update`.
+/// `teamrouter update`.
 pub async fn update_command() -> Result<i32> {
     console_log!("Current version: {}", current_version());
     let kind = own_kind();
     if let Some(advice) = kind.advice() {
         console_log!("{advice}");
+        return Ok(0);
+    }
+    if kind == Kind::LegacyCargo {
+        console_log!(
+            "This copy was installed as {LEGACY_CRATE_NAME}, which is {CRATE_NAME} now and gets no more versions. Change over with these commands, in this order:"
+        );
+        let steps = change_over(program_path());
+        let width = steps.iter().map(|(command, _)| command.len()).max().unwrap_or(0);
+        for (command, when) in steps {
+            let when = if when.is_empty() { String::new() } else { format!("  # {when}") };
+            console_log!("  {}", format!("{command:width$}{when}").trim_end());
+        }
+        console_log!("The config and the files beside it stay as they are.");
         return Ok(0);
     }
     // For the outgoing proxy. A config that cannot be read is no reason to stay on an old version; one whose proxy is
@@ -448,7 +496,7 @@ pub async fn update_command() -> Result<i32> {
     if let Kind::Cargo(root) = &kind {
         // root's cargo would leave files behind that the owner of the installation cannot change.
         if rustix::process::geteuid().is_root() && !is_own(program_path()) {
-            console_error!("{} belongs to another user; run `teamclaude update` as that user.", root.display());
+            console_error!("{} belongs to another user; run `teamrouter update` as that user.", root.display());
             return Ok(1);
         }
         if cargo_install(root, &sources, Asked::ByHand).compiles() {
@@ -458,7 +506,7 @@ pub async fn update_command() -> Result<i32> {
     console_log!("Updating {} → {latest} …", current_version());
     match install(&kind, &latest, &sources, Asked::ByHand).await {
         Ok(()) => {
-            console_log!("Updated to {latest}. Restart teamclaude to use the new version.");
+            console_log!("Updated to {latest}. Restart teamrouter to use the new version.");
             Ok(0)
         }
         Err(err) => {

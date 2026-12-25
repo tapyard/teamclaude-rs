@@ -50,7 +50,7 @@ async fn post(server: &ServerProcess, upstream: &FakeUpstream, first: &str) -> S
 }
 
 async fn accounts(server: &ServerProcess) -> Vec<Value> {
-    let status = get(server.port, "/teamclaude/status", &[("x-api-key", "tc-test")]).await.json();
+    let status = get(server.port, "/teamrouter/status", &[("x-api-key", "tc-test")]).await.json();
     status["accounts"].as_array().unwrap().clone()
 }
 
@@ -131,7 +131,7 @@ async fn api_key_server() -> ServerProcess {
 }
 
 async fn warmup_quota(server: &ServerProcess) -> Value {
-    get(server.port, "/teamclaude/quota", &[]).await.json()["warmup"].clone()
+    get(server.port, "/teamrouter/quota", &[]).await.json()["warmup"].clone()
 }
 
 // js: server-warmup-schedule.test.js:79
@@ -154,7 +154,7 @@ async fn warmup_rolling_reloads_a_running_server_keeping_the_anchor() {
     assert_eq!(warmup["mode"], "rolling");
     assert_eq!(warmup["anchorResetAt"], saved["warmupSchedule"]["anchorResetAt"]);
     assert_eq!(warmup["cadenceSeconds"], 18_000);
-    let at = |key: &str| teamclaude::js::date::parse(warmup[key].as_str().unwrap_or(""));
+    let at = |key: &str| teamrouter::js::date::parse(warmup[key].as_str().unwrap_or(""));
     assert_eq!(at("nextTargetResetAt") - at("nextWarmupAt"), 18_000_000.0);
     server.stop().await;
 }

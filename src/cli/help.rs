@@ -1,13 +1,13 @@
-//! `teamclaude help` (`src/index.js`, 3786–4015).
+//! `teamrouter help` (`src/index.js`, 3786–4015).
 //!
-//! The text is the sample's, without the `dashboard` command (not ported) and with crates.io in the place of npm.
+//! The text is the sample's under the new name, without the `dashboard` command (not ported) and with crates.io in the place of npm.
 
 use crate::config::{get_config_path, get_crash_log_path};
 use crate::console_log;
 
-const HELP: &str = r#"TeamClaude - Multi-account Claude proxy
+const HELP: &str = r#"TeamRouter - Multi-account Claude proxy
 
-Usage: teamclaude [command] [options]
+Usage: teamrouter [command] [options]
 
 Commands:
   server              Start the proxy server (default; --headless to skip the TUI)
@@ -23,10 +23,10 @@ Commands:
                       --priority <n> to place it, 0 = level with the rest)
   env [--mitm|--no-mitm]
                       Print export lines to point Claude Code at the proxy, for
-                      'eval "$(teamclaude env)"'. MITM forward-proxy unless the
+                      'eval "$(teamrouter env)"'. MITM forward-proxy unless the
                       config's defaultClientMode is "base-url"; a flag decides
                       per call. Handy for agent multiplexers that spawn claude
-                      themselves instead of via 'teamclaude run'
+                      themselves instead of via 'teamrouter run'
   run [--no-mitm] [--auto-fallback] [-- args...]
                       Run Claude Code through the proxy (errors if it's down,
                       unless --auto-fallback launches claude directly instead).
@@ -41,7 +41,7 @@ Commands:
                       (LaunchAgent on macOS, systemd --user unit on Linux;
                       'print' writes the unit to stdout without touching anything)
   deploy <sub>        Install and operate a boot-persistent Git deployment;
-                      run 'teamclaude deploy help' for subcommands
+                      run 'teamrouter deploy help' for subcommands
   status [--json]     Show rich proxy/account/probe status (live)
                       Use --color=always|never to control ANSI colors
   attach              Open the live dashboard against a running server; s
@@ -116,7 +116,7 @@ Commands:
   local install       Download oxinfer for local AI (localAI.version), verify
                       its SHA-256 against the GitHub release, and install it
   local status        Show the local AI instance (state, pid, port, version)
-  update              Check crates.io for a newer teamclaude and install it
+  update              Check crates.io for a newer teamrouter and install it
   version             Print the installed version
   help                Show this help
 
@@ -146,7 +146,7 @@ Environment:
   TC_ACCT             Pin a session to ONE account, bypassing rotation. Works in
                       both modes. Accepts accountUuid, orgUuid,
                       accountUuid/orgUuid, or a display name/email:
-                        TC_ACCT=me@example.com teamclaude run
+                        TC_ACCT=me@example.com teamrouter run
                       A comma list of API-key accounts (TC_ACCT=a,b,c) moves
                       along the list when billing refuses the current one; a
                       list of subscriptions keeps the session to them, in
@@ -156,29 +156,29 @@ Environment:
                       and 'env', then removed from the environment so it never
                       reaches claude or the tools it spawns. An unknown account
                       is refused rather than silently rotated.
-  TEAMCLAUDE_CONFIG   Path to the config file (default below)
-  TEAMCLAUDE_DISABLE_AUTOUPDATE=1
+  TEAMROUTER_CONFIG   Path to the config file (default below)
+  TEAMROUTER_DISABLE_AUTOUPDATE=1
                       Skip the background self-update check
-  Every TEAMCLAUDE_* variable is also read as TEAMROUTER_*, which wins when
-  both are set: the project is being renamed to TeamRouter, and 'teamrouter'
-  already runs this same CLI. See github.com/KarpelesLab/teamclaude/issues/72.
+  Before 0.2.0 this program was called TeamClaude. Every TEAMROUTER_* variable
+  is also read as TEAMCLAUDE_*, and the new name wins when both are set. Where
+  only a 'teamclaude' is installed, it is this same program: type that.
 
 The server always accepts both base-URL and proxy/CONNECT clients, so instances
 launched with and without --no-mitm can share one server.
 
-A running server re-syncs accounts from config on POST /teamclaude/reload
+A running server re-syncs accounts from config on POST /teamrouter/reload
 (local only). add/login/enable/disable/priority trigger it automatically.
-POST /teamclaude/switch {"account": "<name>"} makes one account the preferred
-one, which is what 'teamclaude switch' calls.
+POST /teamrouter/switch {"account": "<name>"} makes one account the preferred
+one, which is what 'teamrouter switch' calls.
 
 MCP endpoint (off by default). With "proxy": { "mcp": "read" } the server
-serves its status, quota and settings as MCP tools at /teamclaude/mcp; "full"
+serves its status, quota and settings as MCP tools at /teamrouter/mcp; "full"
 adds the tools that change them (switch, enable/disable, priority, remove,
 threshold, distribute, probe, warmup, routes, routing, blocked models, client
 mode).
 Connect Claude Code with:
-  claude mcp add --transport http teamclaude http://localhost:3456/teamclaude/mcp
-Same gates as the other /teamclaude/ routes. A named client key is served
+  claude mcp add --transport http teamrouter http://localhost:3456/teamrouter/mcp
+Same gates as the other /teamrouter/ routes. A named client key is served
 read-only even in "full" mode: the write tools answer to the shared proxy key
 and to local callers. With no proxy key configured, only local callers are served.
 
@@ -201,7 +201,7 @@ and from sx.org (a specific residential-egress provider with its own policy).
 
 Per-account routing. One account can have its own egress proxy instead: set
 "routing": "socks5h://user:pass@host:1080" on the account, or run
-'teamclaude routing <name> <url>', or pass --routing to login/import. Every
+'teamrouter routing <name> <url>', or pass --routing to login/import. Every
 connection for that account — forwarding, token refresh, profile, usage and
 quota — tunnels through that proxy with TLS end to end; no other account is
 affected, and the account bypasses both the fleet upstream proxy and sx (its
@@ -224,14 +224,14 @@ them) pins those. Held requests wait up to holdSeconds (default 120), then get a
 503. See config.example.json.
 
 A crates.io or GitHub copy self-updates in the background (once a day, applied
-on the next launch). Disable with TEAMCLAUDE_DISABLE_AUTOUPDATE=1 or
+on the next launch). Disable with TEAMROUTER_DISABLE_AUTOUPDATE=1 or
 "autoUpdate": false in the config.
 "#;
 
 /// `showHelp`.
 pub fn show_help() {
     console_log!(
-        "{HELP}\nConfig: {} (a ~/.config/teamrouter.json is used when it exists)\nCrash log: {} (server; written when the process dies unexpectedly)\n",
+        "{HELP}\nConfig: {} (~/.config/teamrouter.json, or a teamclaude.json that is there already)\nCrash log: {} (server; written when the process dies unexpectedly)\n",
         get_config_path().display(),
         get_crash_log_path().display()
     );

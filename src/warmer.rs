@@ -368,12 +368,12 @@ impl Warmer {
                 }
             });
             self.timer.replace(Some(SweepTimer::Interval(timer)));
-            self.log(format!("[TeamClaude] Keep-warm enabled (every {}s)", to_string(round(interval_ms / 1000.0))));
+            self.log(format!("[TeamRouter] Keep-warm enabled (every {}s)", to_string(round(interval_ms / 1000.0))));
         } else {
             // The sample leaves the time of a schedule that was turned off standing.
             self.next_run_at.set(None);
             if was_on {
-                self.log("[TeamClaude] Keep-warm disabled");
+                self.log("[TeamRouter] Keep-warm disabled");
             }
         }
     }
@@ -428,7 +428,7 @@ impl Warmer {
         let due: Due = Box::new(move || start(async move { warmer.slot_due(generation, id, intended_at).await }));
         let cancel = (self.with.set_timeout)(delay, due);
         self.timer.replace(Some(SweepTimer::Schedule(id, cancel)));
-        self.log(format!("[TeamClaude] Keep-warm scheduled for {next_warmup_at}"));
+        self.log(format!("[TeamRouter] Keep-warm scheduled for {next_warmup_at}"));
     }
 
     async fn slot_due(self: &Rc<Self>, generation: u64, timer: u64, intended_at: f64) {
@@ -578,7 +578,7 @@ impl Warmer {
             Box::new(move || start(async move { warmer.deferred_due(target, run_at, generation, id).await }));
         let cancel = (self.with.set_timeout)(delay, due);
         self.log(format!(
-            "[TeamClaude] Keep-warm delaying \"{}\" until {} (5h reset within 2m)",
+            "[TeamRouter] Keep-warm delaying \"{}\" until {} (5h reset within 2m)",
             account.name(),
             iso_string(run_at)
         ));
@@ -625,7 +625,7 @@ impl Warmer {
     }
 
     fn say_dropped(&self, account: &AccountRef, why: &str) {
-        self.log(format!("[TeamClaude] Keep-warm dropped the delayed warm-up of \"{}\" ({why})", account.name()));
+        self.log(format!("[TeamRouter] Keep-warm dropped the delayed warm-up of \"{}\" ({why})", account.name()));
     }
 
     fn clear_deferred(&self, why: &str) {

@@ -252,7 +252,7 @@ async fn a_failed_provisioning_is_reported_and_leaves_it_off() {
     let outcome = sx.configure(Some("KEY"), SxMode::Always).await;
     assert!(!outcome.ok && !sx.is_provisioned());
     assert_eq!(outcome.error.unwrap(), "sx.org create-port failed: {\"country_code\":[\"required\"]}");
-    assert!(lines.borrow()[0].starts_with("[TeamClaude] sx.org provisioning failed: "));
+    assert!(lines.borrow()[0].starts_with("[TeamRouter] sx.org provisioning failed: "));
 }
 
 // js: sx.test.js:280

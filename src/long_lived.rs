@@ -1,4 +1,4 @@
-//! Accounts signed in with `teamclaude login --long-lived` (`src/long-lived.js`).
+//! Accounts signed in with `teamrouter login --long-lived` (`src/long-lived.js`).
 //!
 //! The token of such a sign-in lasts a year, is never refreshed and serves inference only: the profile and usage
 //! endpoints answer it 403. So whatever would refresh it or read those leaves the account alone, and its quota is

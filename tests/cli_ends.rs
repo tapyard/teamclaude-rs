@@ -1,4 +1,4 @@
-//! `teamclaude ends <account> <time>` / `--clear` writes `accounts[].endsAt`, on a fresh read like its sibling
+//! `teamrouter ends <account> <time>` / `--clear` writes `accounts[].endsAt`, on a fresh read like its sibling
 //! commands (`cli-ends.test.js`).
 #![allow(clippy::unwrap_used, reason = "a failure here is a failed test")]
 
@@ -9,8 +9,8 @@ use cli_common::{code, config_text, read_config, run_across_race, write_config};
 use serde_json::{Value, json};
 use support::spawn::Finished;
 use support::{TempDir, closed_port};
-use teamclaude::clock::now_ms;
-use teamclaude::js::date;
+use teamrouter::clock::now_ms;
+use teamrouter::js::date;
 
 const DAY: f64 = 86_400_000.0;
 
@@ -38,7 +38,7 @@ async fn stage(edit: fn(&mut Value)) -> (TempDir, String) {
     let port = closed_port().await;
     let dir = TempDir::new();
     write_config(&dir, &config(port, "old", edit));
-    (dir, teamclaude::js::stringify(&config(port, "rotated", edit)))
+    (dir, teamrouter::js::stringify(&config(port, "rotated", edit)))
 }
 
 fn none(_: &mut Value) {}
@@ -77,7 +77,7 @@ fn account<'a>(saved: &'a Value, id: &str) -> &'a Value {
 
 /// The local `YYYY-MM-DD` of a moment.
 fn local_day(ms: f64) -> String {
-    teamclaude::refresh_token_expiry::local_date(ms)
+    teamrouter::refresh_token_expiry::local_date(ms)
 }
 
 // js: cli-ends.test.js:105
@@ -106,7 +106,7 @@ async fn ends_takes_a_bare_date_as_the_start_of_that_day() {
 #[tokio::test(flavor = "local")]
 async fn ends_takes_epoch_milliseconds_and_the_time_may_follow_org() {
     let at = (now_ms() + 5.0 * DAY).floor();
-    let text = teamclaude::js::to_string(at);
+    let text = teamrouter::js::to_string(at);
     let (saved, _) = write(&["ends", "a@example.com", "--org", "oa", &text], none).await;
     assert_eq!(account(&saved, "a-id")["endsAt"].as_f64(), Some(at));
 }
@@ -139,7 +139,7 @@ async fn ends_refuses_a_time_it_cannot_parse() {
         let finished = refused(&["ends", "a@example.com", bad]).await;
         let errors = finished.stderr;
         assert!(errors.contains(&format!("\"{bad}\" is not a time.")), "{errors}");
-        assert!(errors.contains("Usage: teamclaude ends <account-name|email> <time>"), "{errors}");
+        assert!(errors.contains("Usage: teamrouter ends <account-name|email> <time>"), "{errors}");
         assert!(errors.contains("start of that day in local time"), "{errors}");
     }
 }
@@ -154,7 +154,7 @@ async fn ends_refuses_missing_parts_and_clear_with_a_time() {
         &["ends", "a@example.com", "2030-01-01", "--clear"],
     ] {
         let finished = refused(args).await;
-        assert!(finished.stderr.contains("Usage: teamclaude ends "), "{args:?}: {}", finished.stderr);
+        assert!(finished.stderr.contains("Usage: teamrouter ends "), "{args:?}: {}", finished.stderr);
     }
 }
 

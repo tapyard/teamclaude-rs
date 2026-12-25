@@ -218,7 +218,7 @@ fn note_ceiling_charge(unpriced: &Unpriced) {
     let new = CEILING_CHARGED.with_borrow_mut(|said| said.len() < 64 && said.insert(key));
     if new {
         console_error!(
-            "[TeamClaude] weeklyUsd: a reply for \"{}\" has no list price ({}), so it counts against client key limits at the highest rate in the price table",
+            "[TeamRouter] weeklyUsd: a reply for \"{}\" has no list price ({}), so it counts against client key limits at the highest rate in the price table",
             safe_line(&unpriced.model, 64),
             unpriced.reason
         );
@@ -338,7 +338,7 @@ pub(super) async fn handle(
         // The panic hook has written its message; under the TUI it is only a remark there.
         Err(_) => "the handler panicked".into(),
     };
-    report_failure(&format!("[TeamClaude] Unhandled error: {failure}"));
+    report_failure(&format!("[TeamRouter] Unhandled error: {failure}"));
     // Whoever shows the activity holds an open row until it is told of the end.
     if handling.row.borrow().open {
         let left = handling.cut_off.get() || res.headers_sent() || res.client_gone();
@@ -350,7 +350,7 @@ pub(super) async fn handle(
             });
         };
         if std::panic::catch_unwind(AssertUnwindSafe(close)).is_err() {
-            report_failure("[TeamClaude] activity hook failed while closing a request");
+            report_failure("[TeamRouter] activity hook failed while closing a request");
         }
     }
     answer_unhandled(&res);
@@ -495,7 +495,7 @@ async fn serve(handling: &Handling<'_>, mut req: Request, forced_pin: Option<&st
             let unknown = UnknownPin {
                 label: safe_line(&account, SAFE_LINE_MAX),
                 message: format!(
-                    "Unknown account pin \"{account}\" (session pin; clear it with: teamclaude switch --session --clear)"
+                    "Unknown account pin \"{account}\" (session pin; clear it with: teamrouter switch --session --clear)"
                 ),
             };
             Some((resolve_account_pin(manager, &account).map(|index| vec![index]), unknown))
@@ -662,7 +662,7 @@ async fn dispatch(
         patterns.into_iter().find(|p| model_glob_matches(p, model)).map(|p| (model, p.to_string()))
     });
     if let Some((model, pattern)) = blocked {
-        let message = format!("Model \"{model}\" is blocked by teamclaude (matched \"{pattern}\").");
+        let message = format!("Model \"{model}\" is blocked by teamrouter (matched \"{pattern}\").");
         answer(res, 400, None, "invalid_request_error", &message);
         record_early_outcome(manager, pin_key, None, &req.url, true);
         handling.row.borrow_mut().hidden = false;
@@ -753,7 +753,7 @@ async fn dispatch(
     let forwarded = AssertUnwindSafe(forward_request(server, req, res, body, &mut session.ctx)).catch_unwind().await;
     if forwarded.is_err() {
         session.ctx.outcome.status.get_or_insert(502);
-        report_failure("[TeamClaude] Unhandled error: the forward path panicked");
+        report_failure("[TeamRouter] Unhandled error: the forward path panicked");
         answer(res, 502, None, "proxy_error", "Internal proxy error");
     }
     session.close();
@@ -905,7 +905,7 @@ fn ask_to_compact(
     let percent = |share: f64| format!("{}%", js::round(share * 100.0));
     let name = safe_line(&ask.account.name(), 64);
     console_log!(
-        "[TeamClaude] Asked session {} to compact before \"{name}\" switches: {} is at {}, switch threshold {}, request body {body_bytes} bytes. Answered 400 \"prompt is too long\" here; nothing was sent upstream (compactBeforeSwitch)",
+        "[TeamRouter] Asked session {} to compact before \"{name}\" switches: {} is at {}, switch threshold {}, request body {body_bytes} bytes. Answered 400 \"prompt is too long\" here; nothing was sent upstream (compactBeforeSwitch)",
         js::utf16_slice(session_id, 0, 8),
         ask.window.bucket,
         percent(ask.window.utilization.unwrap_or(0.0)),

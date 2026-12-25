@@ -1,10 +1,10 @@
-//! TeamClaude: a proxy that pools the operator's own Claude and Codex accounts and switches between them by quota.
+//! TeamRouter: a proxy that pools the operator's own Claude and Codex accounts and switches between them by quota.
 //!
-//! A port of the Node program of the same name; docs/design.md maps its modules to these.
+//! A port of the Node program TeamClaude, whose name it had before 0.2.0; docs/design.md maps its modules to these.
 
 // Lets tests/support name the library the same way here and in the test binaries.
 #[cfg(test)]
-extern crate self as teamclaude;
+extern crate self as teamrouter;
 
 #[cfg(test)]
 #[path = "../tests/support/mod.rs"]
@@ -50,6 +50,7 @@ pub mod config;
 pub mod config_ops;
 pub mod console;
 pub mod content_block_sanitize;
+pub mod control_client;
 pub mod conversation;
 pub mod crash_log;
 pub mod credential_sync;

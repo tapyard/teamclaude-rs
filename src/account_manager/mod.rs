@@ -91,7 +91,7 @@ pub struct ManagerOptions {
     pub forced_refresh_floor_ms: Option<f64>,
     /// How long a rotated token waits for its first save before it is published anyway.
     pub token_publish_wait_ms: Option<f64>,
-    /// `TEAMCLAUDE_THROTTLE_PROBE_FLOOR_MS`, `_FAMILY_STALE_MS` and `_STATUS_STALE_MS`, else their defaults.
+    /// `TEAMROUTER_THROTTLE_PROBE_FLOOR_MS`, `_FAMILY_STALE_MS` and `_STATUS_STALE_MS`, else their defaults.
     pub throttle_probe_floor_ms: Option<f64>,
     pub family_stale_ms: Option<f64>,
     pub status_stale_ms: Option<f64>,

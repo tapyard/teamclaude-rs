@@ -209,7 +209,7 @@ async fn status_prints_the_reason_and_the_command() {
     m.ensure_token_fresh(0, false).await;
     let line = unavailable_line(&m.get_status(false)["accounts"][0], Paint::plain()).unwrap();
     assert!(
-        line.contains("needs a re-login: upstream rejected its refresh token (400) — run: teamclaude login"),
+        line.contains("needs a re-login: upstream rejected its refresh token (400) — run: teamrouter login"),
         "{line}"
     );
     assert!(!line.contains("see logs"));
@@ -253,7 +253,7 @@ async fn status_names_the_last_refresh_that_worked() {
     let (before, after) = line.split_once("; last good refresh ").unwrap();
     assert!(before.ends_with("needs a re-login: upstream rejected its refresh token (400)"), "{line}");
     let (age, after) = after.split_once(" ago").unwrap();
-    assert!(!age.contains(' ') && after.starts_with(" — run: teamclaude login"), "{line}");
+    assert!(!age.contains(' ') && after.starts_with(" — run: teamrouter login"), "{line}");
 }
 
 // js: refresh-token-expiry.test.js:179

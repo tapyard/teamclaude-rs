@@ -29,7 +29,7 @@ pub fn config_dir(config: &Value) -> TempDir {
 }
 
 pub fn write_config(dir: &TempDir, config: &Value) {
-    dir.write("config.json", teamclaude::js::stringify(config));
+    dir.write("config.json", teamrouter::js::stringify(config));
 }
 
 pub fn config_text(dir: &TempDir) -> String {
@@ -37,7 +37,7 @@ pub fn config_text(dir: &TempDir) -> String {
 }
 
 pub fn read_config(dir: &TempDir) -> Value {
-    teamclaude::js::parse(&config_text(dir)).expect("a config of valid JSON")
+    teamrouter::js::parse(&config_text(dir)).expect("a config of valid JSON")
 }
 
 /// What the program finds on stdin.

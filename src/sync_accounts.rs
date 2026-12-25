@@ -159,7 +159,7 @@ fn admit(row: &Value, entry: Option<usize>, entries: &mut Entries, manager: &Acc
     let Some(index) = entry else {
         // The account is built from the entry as it stands, so that the two pair from the moment they exist.
         manager.add_account(&entries.append(row));
-        console_log!("[TeamClaude] Picked up new account \"{name}\" from config");
+        console_log!("[TeamRouter] Picked up new account \"{name}\" from config");
         return;
     };
     let own = entries.is_of(index, row);
@@ -173,7 +173,7 @@ fn admit(row: &Value, entry: Option<usize>, entries: &mut Entries, manager: &Acc
         }
     });
     manager.add_account(row);
-    console_log!("[TeamClaude] Re-admitting known account \"{name}\" from config");
+    console_log!("[TeamRouter] Re-admitting known account \"{name}\" from config");
 }
 
 /// What the row says onto its running account and its entry; each value read as `make_account` reads it, so that one
@@ -274,7 +274,7 @@ async fn take_credentials(row: &Value, account: &AccountRef, manager: &AccountMa
             Ok(creds) => Some(creds),
             Err(err) => {
                 let name = safe_line(row["name"].as_str().unwrap_or(""), 64);
-                console_error!("[TeamClaude] Re-import failed for \"{name}\": {}", err.message);
+                console_error!("[TeamRouter] Re-import failed for \"{name}\": {}", err.message);
                 return;
             }
         }
@@ -308,7 +308,7 @@ async fn take_credentials(row: &Value, account: &AccountRef, manager: &AccountMa
         }
     });
     manager.update_account_tokens(account.index(), &fresh);
-    console_log!("[TeamClaude] Refreshed credentials for \"{}\"", safe_line(&account.name(), 64));
+    console_log!("[TeamRouter] Refreshed credentials for \"{}\"", safe_line(&account.name(), 64));
 }
 
 fn take_api_key(row: &Value, account: &AccountRef, manager: &AccountManager) {
@@ -325,7 +325,7 @@ fn take_api_key(row: &Value, account: &AccountRef, manager: &AccountManager) {
     // The holds were about the old key.
     manager.clear_credential_rejected(account.index());
     manager.clear_billing_rejected(account.index());
-    console_log!("[TeamClaude] Updated API key for \"{}\"", safe_line(&account.name(), 64));
+    console_log!("[TeamRouter] Updated API key for \"{}\"", safe_line(&account.name(), 64));
 }
 
 /// Drop the running accounts which no row claims: they were removed on disk. Not one added in memory whose save has not
@@ -342,7 +342,7 @@ fn drop_absent(claimed: &AccountSet, config: &Live, manager: &AccountManager) ->
         }
         let entry = config_index_for(&config.borrow()["accounts"], &manager.list(), i as i64);
         console_log!(
-            "[TeamClaude] Removed account \"{}\": its config entry is gone from disk",
+            "[TeamRouter] Removed account \"{}\": its config entry is gone from disk",
             safe_line(&account.name(), 64)
         );
         manager.remove_account(i as i64);
