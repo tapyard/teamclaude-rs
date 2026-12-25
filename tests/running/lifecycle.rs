@@ -276,6 +276,7 @@ async fn the_server_and_what_is_started_may_open_as_many_files_as_the_hard_limit
 
     let claude = dir.write("bin/claude", "#!/bin/sh\nulimit -Sn\n");
     std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    super::support::runnable(&claude);
     let path = format!("{}:{}", claude.parent().unwrap().display(), std::env::var("PATH").unwrap());
     let ran = within("run", frugal(&dir, &["run", "--no-mitm"]).env("PATH", path).output()).await.unwrap();
     let said = String::from_utf8_lossy(&ran.stdout);

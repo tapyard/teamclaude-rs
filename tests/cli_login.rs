@@ -486,7 +486,8 @@ fn inert_openers(dir: &TempDir) -> String {
     for opener in ["xdg-open", "open"] {
         let script = format!("#!/bin/sh\necho \"$@\" >> '{}'\n", dir.join("opened").display());
         let path = dir.write(&format!("bin/{opener}"), script);
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("make it executable");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("make it executable");
+        support::runnable(&path);
     }
     dir.join("bin").display().to_string()
 }

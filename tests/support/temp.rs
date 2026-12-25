@@ -98,3 +98,15 @@ impl Default for TempHome {
         Self::new()
     }
 }
+
+/// To be called once a test has written a program and made it executable. A child that another test starts while this process
+/// has the file open for writing inherits the descriptor until its own exec, and until then the program is refused with
+/// ETXTBSY. So another process makes the file that is run: this one never has it open.
+pub fn runnable(program: impl AsRef<std::path::Path>) {
+    let made = std::process::Command::new("/bin/sh")
+        .args(["-c", r#"cp -p "$1" "$1.made" && mv "$1.made" "$1""#, "sh"])
+        .arg(program.as_ref())
+        .status()
+        .expect("run sh");
+    assert!(made.success(), "copy {}", program.as_ref().display());
+}

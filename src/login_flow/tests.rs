@@ -230,7 +230,8 @@ async fn the_prompt_closes_when_the_browser_wins() {
 fn opener(dir: &TempDir, script: &str) -> env::Scope {
     use std::os::unix::fs::PermissionsExt;
     let path = dir.write("bin/xdg-open", format!("#!/bin/sh\n{script}\n"));
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::support::runnable(&path);
     env::scoped(&[("PATH", Some(&dir.join("bin").to_string_lossy()))])
 }
 

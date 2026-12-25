@@ -10,6 +10,7 @@ fn text(path: std::path::PathBuf) -> String {
 fn executable(path: &str, body: &str) {
     std::fs::write(path, body).unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::support::runnable(path);
 }
 
 // js: alias.test.js:10

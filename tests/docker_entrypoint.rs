@@ -22,7 +22,8 @@ fn entrypoint(dir: &TempDir, vars: &[(&str, &str)]) -> Output {
     ];
     for (name, body) in stubs {
         let path = dir.write(&format!("bin/{name}"), format!("#!/bin/sh\n{body}\n"));
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("mark a stub executable");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("mark a stub executable");
+        support::runnable(&path);
     }
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/docker-entrypoint.sh");
     Command::new("/bin/sh")

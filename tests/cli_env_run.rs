@@ -129,7 +129,8 @@ fn stand_in(dir: &TempDir, end: &str) -> String {
         "#!/bin/sh\nfor a in \"$@\"; do echo \"arg=$a\"; done\nfor v in HTTPS_PROXY https_proxy NO_PROXY ANTHROPIC_BASE_URL NODE_EXTRA_CA_CERTS TC_ACCT API_TIMEOUT_MS; do\n  eval \"set=\\${{$v+x}}; value=\\${{$v}}\"\n  [ -n \"$set\" ] && echo \"env $v=$value\"\ndone\n{end}\n"
     );
     let path = dir.write("bin/claude", script);
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("make it executable");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("make it executable");
+    support::runnable(&path);
     format!("{}:/usr/bin:/bin", dir.join("bin").display())
 }
 

@@ -383,6 +383,7 @@ fn script(path: &Path, says: &str) {
     let _ = std::fs::remove_file(path);
     std::fs::write(path, format!("#!/bin/sh\necho {says}\n")).unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::support::runnable(path);
 }
 
 struct CargoRig {

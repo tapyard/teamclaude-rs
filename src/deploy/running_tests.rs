@@ -83,9 +83,11 @@ fn a_process_is_told_from_one_of_another_release() {
         std::fs::write(join(&release(name), "src/index.js"), "read line; echo; read line\n").unwrap();
     }
     std::fs::copy("/bin/cat", join(&release("binary"), "bin/teamclaude")).unwrap();
+    crate::support::runnable(join(&release("binary"), "bin/teamclaude"));
     let script = join(&release("script"), "bin/teamclaude");
     std::fs::write(&script, "#!/bin/sh\nread line; echo; read line\n").unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::support::runnable(&script);
 
     let program = join(&l.current, "bin/teamclaude");
     let entry = join(&l.current, "src/index.js");

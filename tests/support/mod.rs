@@ -20,7 +20,7 @@ pub mod upstream;
 pub use proxies::{ConnectProxy, Socks4Proxy, Socks5Proxy};
 pub use raw::{RawClient, RawResponse, get, post, send};
 pub use spawn::{ServerProcess, SpawnOptions, spawn_server};
-pub use temp::{TempDir, TempHome};
+pub use temp::{TempDir, TempHome, runnable};
 pub use upstream::{FakeUpstream, Received, Reply};
 
 use std::cell::Cell;

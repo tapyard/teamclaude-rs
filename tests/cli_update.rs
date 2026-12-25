@@ -27,6 +27,7 @@ impl Copy {
         let program = dir.join(path);
         std::fs::create_dir_all(program.parent().unwrap()).unwrap();
         std::fs::copy(spawn::program(), &program).unwrap();
+        support::runnable(&program);
         Self { dir, program }
     }
 
@@ -209,7 +210,8 @@ fn installed_by_cargo(source: &str) -> Copy {
     let record = json!({"installs": {package: {"version_req": null, "bins": ["teamclaude"]}}});
     copy.dir.write(".cargo/.crates2.json", teamclaude::js::stringify(&record));
     let cargo = copy.dir.write(".cargo/bin/cargo", CARGO);
-    std::fs::set_permissions(cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+    support::runnable(&cargo);
     copy
 }
 
@@ -340,7 +342,8 @@ async fn run_updates_after_the_session_and_only_says_so_where_it_may_not_write()
         let copy = Copy::at("bin/teamclaude");
         copy.dir.write("config.json", teamclaude::js::stringify(&config(port, port)));
         let claude = copy.dir.write("tools/claude", "#!/bin/sh\nexit 5\n");
-        std::fs::set_permissions(claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+        support::runnable(&claude);
         let bin = copy.program.parent().unwrap();
         std::fs::set_permissions(bin, std::fs::Permissions::from_mode(mode)).unwrap();
         let path = format!("{}:/usr/bin:/bin", copy.dir.join("tools").display());

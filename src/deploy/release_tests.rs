@@ -164,6 +164,7 @@ fn script(path: &str, body: &str) {
     std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
     std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::support::runnable(path);
 }
 
 fn commit(source: &str, message: &str) -> String {
