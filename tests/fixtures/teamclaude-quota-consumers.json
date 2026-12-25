@@ -1,0 +1,172 @@
+{
+  "cases": [
+    {
+      "name": "shared-only plans draw no family rows",
+      "accounts": [
+        {
+          "name": "max-20x",
+          "type": "oauth",
+          "rateLimitTier": "default_claude_max_20x",
+          "quota": {
+            "unified5h": 0.25,
+            "unified5hReset": 1793654400000,
+            "unified7d": 0.4,
+            "unified7dReset": 1793667600493,
+            "sessionWindowStated": true
+          }
+        }
+      ],
+      "windows": [
+        {
+          "id": "five_hour",
+          "kind": "session",
+          "label": "Session",
+          "usedPercent": 25,
+          "resetsAt": "2026-11-02T21:20:00.000Z",
+          "windowDurationMins": 300
+        },
+        {
+          "id": "seven_day",
+          "kind": "weekly",
+          "label": "Weekly",
+          "usedPercent": 40,
+          "resetsAt": "2026-11-03T01:00:00.493Z",
+          "windowDurationMins": 10080
+        }
+      ]
+    },
+    {
+      "name": "a metered Fable bucket below the shared week still draws",
+      "accounts": [
+        {
+          "name": "max-20x",
+          "type": "oauth",
+          "rateLimitTier": "default_claude_max_20x",
+          "quota": {
+            "unified7d": 1,
+            "unified7dReset": 1793667600493,
+            "unified7dFable": 0.02,
+            "unified7dFableReset": 1793667600493
+          }
+        }
+      ],
+      "windows": [
+        {
+          "id": "seven_day",
+          "kind": "weekly",
+          "label": "Weekly",
+          "usedPercent": 100,
+          "resetsAt": "2026-11-03T01:00:00.493Z",
+          "windowDurationMins": 10080
+        },
+        {
+          "id": "seven_day_fable",
+          "kind": "weekly",
+          "label": "Weekly · Fable",
+          "usedPercent": 2,
+          "resetsAt": "2026-11-03T01:00:00.493Z",
+          "windowDurationMins": 10080
+        }
+      ]
+    },
+    {
+      "name": "an own Sonnet bucket draws while Fable's fallback is hidden",
+      "accounts": [
+        {
+          "name": "max-5x",
+          "type": "oauth",
+          "rateLimitTier": "default_claude_max_5x",
+          "quota": {
+            "unified7d": 0.6,
+            "unified7dReset": 1793667600493,
+            "unified7dSonnet": 0.9,
+            "unified7dSonnetReset": 1793754000000
+          }
+        }
+      ],
+      "windows": [
+        {
+          "id": "seven_day",
+          "kind": "weekly",
+          "label": "Weekly",
+          "usedPercent": 60,
+          "resetsAt": "2026-11-03T01:00:00.493Z",
+          "windowDurationMins": 10080
+        },
+        {
+          "id": "seven_day_sonnet",
+          "kind": "weekly",
+          "label": "Weekly · Sonnet",
+          "usedPercent": 90,
+          "resetsAt": "2026-11-04T01:00:00.000Z",
+          "windowDurationMins": 10080
+        }
+      ]
+    },
+    {
+      "name": "a family bucket equal to the shared week is not drawn",
+      "accounts": [
+        {
+          "name": "max-20x",
+          "type": "oauth",
+          "rateLimitTier": "default_claude_max_20x",
+          "quota": {
+            "unified7d": 0.4,
+            "unified7dReset": 1793667600493,
+            "unified7dSonnet": 0.4,
+            "unified7dSonnetReset": 1793667600493,
+            "unified7dFable": 0.4,
+            "unified7dFableReset": 1793667600493
+          }
+        }
+      ],
+      "windows": [
+        {
+          "id": "seven_day",
+          "kind": "weekly",
+          "label": "Weekly",
+          "usedPercent": 40,
+          "resetsAt": "2026-11-03T01:00:00.493Z",
+          "windowDurationMins": 10080
+        }
+      ]
+    },
+    {
+      "name": "a plan with no session window draws only the week",
+      "accounts": [
+        {
+          "name": "ultra",
+          "type": "oauth",
+          "rateLimitTier": "default_claude_max_20x",
+          "quota": {
+            "unified7d": 0.5,
+            "unified7dReset": 1793667600493,
+            "sessionWindowStated": false
+          }
+        }
+      ],
+      "windows": [
+        {
+          "id": "seven_day",
+          "kind": "weekly",
+          "label": "Weekly",
+          "usedPercent": 50,
+          "resetsAt": "2026-11-03T01:00:00.493Z",
+          "windowDurationMins": 10080
+        }
+      ]
+    },
+    {
+      "name": "an unread plan reports no windows",
+      "accounts": [
+        {
+          "name": "unread",
+          "type": "oauth",
+          "rateLimitTier": "default_claude_max_20x",
+          "quota": {}
+        }
+      ],
+      "windows": []
+    }
+  ]
+}

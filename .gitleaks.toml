@@ -1,0 +1,127 @@
+# gitleaks configuration: the default secret rules, plus rules for details of a private setup that must not reach the public
+# repository. Test data is allowed narrowly: by file and by value.
+#
+#   gitleaks dir --redact .     # the working tree
+#   gitleaks git --redact       # the history
+#
+# "Test files" below are tests/, compare/, src/**/tests*, and the few modules of src/ whose tests sit in the same file.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "gitlab-link"
+description = "A link to a GitLab repository: this project lives on GitHub, GitLab ones are private"
+regex = '''(?i)gitlab\.com[:/][a-z0-9_.-]+'''
+keywords = ["gitlab.com"]
+
+[[rules]]
+id = "private-host"
+description = "A dynamic-DNS or tailnet host name, the kind a private server has"
+regex = '''(?i)\b[a-z0-9-]+\.(?:dedyn\.io|duckdns\.org|ddns\.net|no-ip\.org|dynv6\.net|freeddns\.org|ts\.net)\b'''
+keywords = ["dedyn.io", "duckdns.org", "ddns.net", "no-ip.org", "dynv6.net", "freeddns.org", "ts.net"]
+
+[[rules]]
+id = "home-path"
+description = "An absolute path inside a real home folder (use ~ or /home/me in examples)"
+# The secret is the path without its first slash: the default global allowlist
+# lets through anything that starts with /home/ or looks like /Users/x/y.
+regex = '''/((?:Users|home)/[A-Za-z0-9_.-]+)'''
+secretGroup = 1
+keywords = ["/users/", "/home/"]
+[[rules.allowlists]]
+regexes = ['''^(?:Users|home)/(?:me|you|user|runner|example)$''']
+[[rules.allowlists]]
+description = "Made-up users of the tests"
+condition = "AND"
+paths = [
+  '''(?:^|/)tests?/''',
+  '''(?:^|/)tests\.rs$''',
+  '''_tests\.rs$''',
+  '''^compare/scenarios/''',
+]
+regexes = ['''^(?:Users/(?:a|x)|home/(?:a|o|op|u|x|somebody|first))$''']
+[[rules.allowlists]]
+description = "Paths inside a comparison record, not on a disk"
+condition = "AND"
+paths = ['''^compare/allowed\.json$''']
+regexes = ['''^home/(?:activity\.log|logs|\.config)$''']
+
+[[rules]]
+id = "private-ip"
+description = "An address in a private network"
+regex = '''\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b'''
+keywords = ["192.168.", "10.", "172."]
+[[rules.allowlists]]
+description = "Made-up neighbours of the tests"
+condition = "AND"
+paths = [
+  '''(?:^|/)tests?/''',
+  '''(?:^|/)tests\.rs$''',
+  '''_tests\.rs$''',
+  '''^compare/scenarios/''',
+  '''^src/(?:forward_target|server/auth|server/errors|server/test_rig|transport/net)\.rs$''',
+]
+regexes = ['''^(?:10\.0\.0\.[1-9]|172\.16\.4\.4|192\.168\.(?:1\.(?:5|10|20)|7\.5))$''']
+
+[[rules]]
+id = "public-ip"
+description = "A literal IPv4 address other than a reserved one"
+regex = '''\b(?:\d{1,3}\.){3}\d{1,3}\b'''
+[[rules.allowlists]]
+description = "Loopback, the unspecified address, the ranges for documentation and benchmarking, link-local ones, public resolvers"
+regexes = [
+  '''^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$''',
+  '''^0\.0\.0\.0$''',
+  '''^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}$''',
+  '''^198\.1[89]\.\d{1,3}\.\d{1,3}$''',
+  '''^169\.254\.(?:169\.254|1\.1)$''',
+  '''^(?:1\.1\.1\.1|8\.8\.8\.8|9\.9\.9\.9)$''',
+]
+[[rules.allowlists]]
+description = "Private ranges are the business of private-ip"
+regexes = ['''^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)''']
+[[rules.allowlists]]
+description = "Made-up addresses of the tests (93.184.216.34 was example.com), and a version with four numbers"
+condition = "AND"
+paths = [
+  '''(?:^|/)tests?/''',
+  '''(?:^|/)tests\.rs$''',
+  '''_tests\.rs$''',
+  '''^compare/scenarios/''',
+  '''^compare/provider\.mjs$''',
+  '''^src/(?:forward_target|server/auth|server/test_rig|transport/net)\.rs$''',
+]
+regexes = ['''^(?:1\.2\.3\.4|5\.6\.7\.8|2\.2\.2\.2|0\.1\.2\.3|93\.184\.216\.34|1\.0\.0\.0)$''']
+
+[[rules]]
+id = "email"
+description = "An e-mail address"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[A-Za-z]'''
+keywords = ["@"]
+[[rules.allowlists]]
+description = "Reserved domains, and the user of git's SSH addresses"
+regexes = [
+  '''@(?:[A-Za-z0-9-]+\.)*example\.(?:com|org|net)$''',
+  '''@(?:[A-Za-z0-9-]+\.)*(?:test|example|invalid)$''',
+  '''^git@github\.com$''',
+]
+[[rules.allowlists]]
+description = "Made-up addresses the original's tests use"
+condition = "AND"
+paths = [
+  '''(?:^|/)tests?/''',
+  '''(?:^|/)tests\.rs$''',
+  '''_tests\.rs$''',
+  '''^compare/scenarios/''',
+  '''^src/account_refusal\.rs$''',
+]
+regexes = ['''@(?:x\.com|y\.com|z\.com|b\.c|claude\.ai)$''', '''^(?:token|pw)@github\.com$''']
+
+[[allowlists]]
+description = "Build output (not in git) and the gitleaks configurations, which name what they look for"
+paths = ['''^target/''', '''(?:^|/)\.gitleaks(?:-private)?\.toml$''']
+
+[[allowlists]]
+description = "Internal files of the private repository, which scripts/publish-slice.sh never lets into the public one"
+paths = ['''^AGENTS\.md$''', '''^docs/porting\.md$''']

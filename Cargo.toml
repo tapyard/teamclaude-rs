@@ -1,0 +1,97 @@
+[package]
+name = "teamclaude-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+description = "Unofficial Rust port of TeamClaude: a local proxy for Claude Code and Codex that pools your own Claude and ChatGPT accounts and moves on to the next one when a quota runs out"
+repository = "https://github.com/tapyard/teamclaude-rs"
+readme = "README.md"
+keywords = ["claude", "claude-code", "codex", "anthropic", "proxy"]
+categories = ["command-line-utilities", "network-programming"]
+default-run = "teamclaude"
+# What it takes to build and install the program, and the checksums its updater reads (src/updater/source.rs). The tests need
+# files that are not here, so they stay in the repository.
+include = [
+  "/src/**/*.rs",
+  "!/src/**/tests.rs",
+  "!/src/**/*_tests.rs",
+  "!/src/**/tests/**",
+  "!/src/**/fixtures.rs",
+  "/release/binaries.json",
+  "/LICENSE",
+  "/README.md",
+  "/CHANGELOG.md",
+]
+
+# `cargo binstall teamclaude-rs`: the archives of the GitHub release (scripts/release-binaries.sh names them). quick-install would
+# take a third party's build.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ version }-{ target }.tar.gz"
+bin-dir = "{ name }-{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+disabled-strategies = ["quick-install"]
+
+[lib]
+name = "teamclaude"
+doctest = false
+
+[[bin]]
+name = "teamclaude"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+base64 = "0.23"
+bytes = "1.12"
+flate2 = "1.1"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+http = "1.6"
+http-body = "1.1"
+hyper = { version = "1.13", features = ["client", "http1", "http2", "server"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+indexmap = "2.15"
+# The bundled time zones: the server may have no tzdata.
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
+regex-lite = "0.1.9"
+ring = { version = "0.17", features = ["std"] }
+rsa = "0.10"
+rusqlite = { version = "0.44", features = ["bundled"] }
+rustix = { version = "1.1", features = ["fs", "net", "process", "stdio", "system", "termios"] }
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+# Already below serde_json; for reading a request body without building it (tool_pair_sanitize.rs).
+serde = { version = "1.0", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
+tokio = { version = "1.55", features = ["fs", "io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
+url = "2.5"
+webpki-roots = "1.0"
+
+[dev-dependencies]
+# A terminal for the TUI in tests/running/screen.rs.
+rustix = { version = "1.1", features = ["pty"] }
+tokio = { version = "1.55", features = ["test-util"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+# docs/development.md: nothing a file, a client or an upstream says may panic. Tests are exempt (clippy.toml).
+expect_used = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3
+# Function names stay for the stacks of the crash log; nothing loads them until a panic.
+strip = "debuginfo"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+# RSA key generation without optimisation takes tens of seconds; SQLite is C and unaffected.
+opt-level = 1

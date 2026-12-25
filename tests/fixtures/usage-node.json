@@ -1,0 +1,683 @@
+{
+  "t0": 1794916800000,
+  "entries": [
+    {
+      "ts": 1794913200000,
+      "caller": "laptop",
+      "model": "claude-opus-4-5",
+      "account": "acct-a",
+      "input": 700,
+      "cacheRead": 120000,
+      "cacheWrite": 4000,
+      "output": 900,
+      "status": 200,
+      "costMicro": 4321,
+      "sessionId": "sess-1",
+      "requestId": "req_01"
+    },
+    {
+      "ts": 1794913200001,
+      "caller": "ci-runner",
+      "model": "claude-sonnet-4-5",
+      "account": "acct-b",
+      "status": 429
+    },
+    {
+      "ts": 1794909600000,
+      "caller": "ci-runner",
+      "model": "claude-opus-4-5",
+      "account": "acct-a",
+      "input": 10.9,
+      "output": "5",
+      "status": 403,
+      "capped": true,
+      "sessionId": "has space",
+      "requestId": null
+    },
+    {
+      "ts": 1794744000000,
+      "account": "acct-a",
+      "input": 1,
+      "costMicro": -3
+    }
+  ],
+  "described": {
+    "stats": {
+      "enabled": true,
+      "reason": null,
+      "setAside": null,
+      "errors": {},
+      "lastError": null
+    },
+    "version": 3,
+    "journalMode": "wal",
+    "schema": [
+      {
+        "type": "table",
+        "name": "dim",
+        "tbl_name": "dim",
+        "sql": "CREATE TABLE dim (\n  id    INTEGER PRIMARY KEY,\n  kind  TEXT NOT NULL,\n  label TEXT NOT NULL,\n  UNIQUE (kind, label)\n)"
+      },
+      {
+        "type": "index",
+        "name": "sqlite_autoindex_dim_1",
+        "tbl_name": "dim",
+        "sql": null
+      },
+      {
+        "type": "table",
+        "name": "usage",
+        "tbl_name": "usage",
+        "sql": "CREATE TABLE usage (\n  ts          INTEGER NOT NULL,\n  caller_id   INTEGER NOT NULL,\n  model_id    INTEGER NOT NULL,\n  account_id  INTEGER NOT NULL,\n  tokens      INTEGER NOT NULL,\n  input       INTEGER NOT NULL,\n  cache_read  INTEGER NOT NULL,\n  cache_write INTEGER NOT NULL,\n  output      INTEGER NOT NULL,\n  status      INTEGER NOT NULL\n, cost_micro INTEGER NOT NULL DEFAULT 0, capped INTEGER NOT NULL DEFAULT 0, session_id TEXT, request_id TEXT)"
+      },
+      {
+        "type": "index",
+        "name": "usage_group",
+        "tbl_name": "usage",
+        "sql": "CREATE INDEX usage_group ON usage (caller_id, model_id, account_id, ts, tokens)"
+      },
+      {
+        "type": "table",
+        "name": "usage_hourly",
+        "tbl_name": "usage_hourly",
+        "sql": "CREATE TABLE usage_hourly (\n  caller_id   INTEGER NOT NULL,\n  model_id    INTEGER NOT NULL,\n  account_id  INTEGER NOT NULL,\n  hour        INTEGER NOT NULL,\n  req         INTEGER NOT NULL,\n  tokens      INTEGER NOT NULL,\n  input       INTEGER NOT NULL,\n  cache_read  INTEGER NOT NULL,\n  cache_write INTEGER NOT NULL,\n  output      INTEGER NOT NULL,\n  refusals    INTEGER NOT NULL, capped INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (caller_id, model_id, account_id, hour)\n) WITHOUT ROWID"
+      },
+      {
+        "type": "index",
+        "name": "usage_ts",
+        "tbl_name": "usage",
+        "sql": "CREATE INDEX usage_ts ON usage (ts)"
+      }
+    ],
+    "statTables": [],
+    "dim": [
+      {
+        "id": 1,
+        "id_type": "integer",
+        "kind": "caller",
+        "kind_type": "text",
+        "label": "laptop",
+        "label_type": "text"
+      },
+      {
+        "id": 2,
+        "id_type": "integer",
+        "kind": "model",
+        "kind_type": "text",
+        "label": "claude-opus-4-5",
+        "label_type": "text"
+      },
+      {
+        "id": 3,
+        "id_type": "integer",
+        "kind": "account",
+        "kind_type": "text",
+        "label": "acct-a",
+        "label_type": "text"
+      },
+      {
+        "id": 4,
+        "id_type": "integer",
+        "kind": "caller",
+        "kind_type": "text",
+        "label": "ci-runner",
+        "label_type": "text"
+      },
+      {
+        "id": 5,
+        "id_type": "integer",
+        "kind": "model",
+        "kind_type": "text",
+        "label": "claude-sonnet-4-5",
+        "label_type": "text"
+      },
+      {
+        "id": 6,
+        "id_type": "integer",
+        "kind": "account",
+        "kind_type": "text",
+        "label": "acct-b",
+        "label_type": "text"
+      },
+      {
+        "id": 7,
+        "id_type": "integer",
+        "kind": "caller",
+        "kind_type": "text",
+        "label": "(unknown)",
+        "label_type": "text"
+      },
+      {
+        "id": 8,
+        "id_type": "integer",
+        "kind": "model",
+        "kind_type": "text",
+        "label": "(unknown)",
+        "label_type": "text"
+      }
+    ],
+    "usage": [
+      {
+        "ts": 1794744000000,
+        "ts_type": "integer",
+        "caller_id": 7,
+        "caller_id_type": "integer",
+        "model_id": 8,
+        "model_id_type": "integer",
+        "account_id": 3,
+        "account_id_type": "integer",
+        "tokens": 1,
+        "tokens_type": "integer",
+        "input": 1,
+        "input_type": "integer",
+        "cache_read": 0,
+        "cache_read_type": "integer",
+        "cache_write": 0,
+        "cache_write_type": "integer",
+        "output": 0,
+        "output_type": "integer",
+        "status": 0,
+        "status_type": "integer",
+        "cost_micro": 0,
+        "cost_micro_type": "integer",
+        "capped": 0,
+        "capped_type": "integer",
+        "session_id": null,
+        "session_id_type": "null",
+        "request_id": null,
+        "request_id_type": "null"
+      },
+      {
+        "ts": 1794909600000,
+        "ts_type": "integer",
+        "caller_id": 4,
+        "caller_id_type": "integer",
+        "model_id": 2,
+        "model_id_type": "integer",
+        "account_id": 3,
+        "account_id_type": "integer",
+        "tokens": 15,
+        "tokens_type": "integer",
+        "input": 10,
+        "input_type": "integer",
+        "cache_read": 0,
+        "cache_read_type": "integer",
+        "cache_write": 0,
+        "cache_write_type": "integer",
+        "output": 5,
+        "output_type": "integer",
+        "status": 403,
+        "status_type": "integer",
+        "cost_micro": 0,
+        "cost_micro_type": "integer",
+        "capped": 1,
+        "capped_type": "integer",
+        "session_id": null,
+        "session_id_type": "null",
+        "request_id": null,
+        "request_id_type": "null"
+      },
+      {
+        "ts": 1794913200000,
+        "ts_type": "integer",
+        "caller_id": 1,
+        "caller_id_type": "integer",
+        "model_id": 2,
+        "model_id_type": "integer",
+        "account_id": 3,
+        "account_id_type": "integer",
+        "tokens": 125600,
+        "tokens_type": "integer",
+        "input": 700,
+        "input_type": "integer",
+        "cache_read": 120000,
+        "cache_read_type": "integer",
+        "cache_write": 4000,
+        "cache_write_type": "integer",
+        "output": 900,
+        "output_type": "integer",
+        "status": 200,
+        "status_type": "integer",
+        "cost_micro": 4321,
+        "cost_micro_type": "integer",
+        "capped": 0,
+        "capped_type": "integer",
+        "session_id": "sess-1",
+        "session_id_type": "text",
+        "request_id": "req_01",
+        "request_id_type": "text"
+      },
+      {
+        "ts": 1794913200001,
+        "ts_type": "integer",
+        "caller_id": 4,
+        "caller_id_type": "integer",
+        "model_id": 5,
+        "model_id_type": "integer",
+        "account_id": 6,
+        "account_id_type": "integer",
+        "tokens": 0,
+        "tokens_type": "integer",
+        "input": 0,
+        "input_type": "integer",
+        "cache_read": 0,
+        "cache_read_type": "integer",
+        "cache_write": 0,
+        "cache_write_type": "integer",
+        "output": 0,
+        "output_type": "integer",
+        "status": 429,
+        "status_type": "integer",
+        "cost_micro": 0,
+        "cost_micro_type": "integer",
+        "capped": 0,
+        "capped_type": "integer",
+        "session_id": null,
+        "session_id_type": "null",
+        "request_id": null,
+        "request_id_type": "null"
+      }
+    ],
+    "usageHourly": [
+      {
+        "caller_id": 1,
+        "caller_id_type": "integer",
+        "model_id": 2,
+        "model_id_type": "integer",
+        "account_id": 3,
+        "account_id_type": "integer",
+        "hour": 498587,
+        "hour_type": "integer",
+        "req": 1,
+        "req_type": "integer",
+        "tokens": 125600,
+        "tokens_type": "integer",
+        "input": 700,
+        "input_type": "integer",
+        "cache_read": 120000,
+        "cache_read_type": "integer",
+        "cache_write": 4000,
+        "cache_write_type": "integer",
+        "output": 900,
+        "output_type": "integer",
+        "refusals": 0,
+        "refusals_type": "integer",
+        "capped": 0,
+        "capped_type": "integer"
+      },
+      {
+        "caller_id": 4,
+        "caller_id_type": "integer",
+        "model_id": 2,
+        "model_id_type": "integer",
+        "account_id": 3,
+        "account_id_type": "integer",
+        "hour": 498586,
+        "hour_type": "integer",
+        "req": 1,
+        "req_type": "integer",
+        "tokens": 15,
+        "tokens_type": "integer",
+        "input": 10,
+        "input_type": "integer",
+        "cache_read": 0,
+        "cache_read_type": "integer",
+        "cache_write": 0,
+        "cache_write_type": "integer",
+        "output": 5,
+        "output_type": "integer",
+        "refusals": 0,
+        "refusals_type": "integer",
+        "capped": 1,
+        "capped_type": "integer"
+      },
+      {
+        "caller_id": 4,
+        "caller_id_type": "integer",
+        "model_id": 5,
+        "model_id_type": "integer",
+        "account_id": 6,
+        "account_id_type": "integer",
+        "hour": 498587,
+        "hour_type": "integer",
+        "req": 1,
+        "req_type": "integer",
+        "tokens": 0,
+        "tokens_type": "integer",
+        "input": 0,
+        "input_type": "integer",
+        "cache_read": 0,
+        "cache_read_type": "integer",
+        "cache_write": 0,
+        "cache_write_type": "integer",
+        "output": 0,
+        "output_type": "integer",
+        "refusals": 1,
+        "refusals_type": "integer",
+        "capped": 0,
+        "capped_type": "integer"
+      },
+      {
+        "caller_id": 7,
+        "caller_id_type": "integer",
+        "model_id": 8,
+        "model_id_type": "integer",
+        "account_id": 3,
+        "account_id_type": "integer",
+        "hour": 498540,
+        "hour_type": "integer",
+        "req": 1,
+        "req_type": "integer",
+        "tokens": 1,
+        "tokens_type": "integer",
+        "input": 1,
+        "input_type": "integer",
+        "cache_read": 0,
+        "cache_read_type": "integer",
+        "cache_write": 0,
+        "cache_write_type": "integer",
+        "output": 0,
+        "output_type": "integer",
+        "refusals": 0,
+        "refusals_type": "integer",
+        "capped": 0,
+        "capped_type": "integer"
+      }
+    ],
+    "summaries": {
+      "5h": {
+        "window": "5h",
+        "available": true,
+        "source": "raw",
+        "since": 1794898801000,
+        "until": 1794916801000,
+        "totals": {
+          "requests": 3,
+          "tokens": 125615,
+          "input": 710,
+          "cacheRead": 120000,
+          "cacheWrite": 4000,
+          "output": 905,
+          "refusals": 1,
+          "capped": 1
+        },
+        "callers": [
+          {
+            "caller": "laptop",
+            "requests": 1,
+            "tokens": 125600,
+            "input": 700,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 900,
+            "refusals": 0,
+            "capped": 0,
+            "share": 0.9998805875094535
+          },
+          {
+            "caller": "ci-runner",
+            "requests": 2,
+            "tokens": 15,
+            "input": 10,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 5,
+            "refusals": 1,
+            "capped": 1,
+            "share": 0.00011941249054651117
+          }
+        ],
+        "callerModels": [
+          {
+            "caller": "laptop",
+            "model": "claude-opus-4-5",
+            "requests": 1,
+            "tokens": 125600,
+            "input": 700,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 900,
+            "refusals": 0,
+            "capped": 0
+          },
+          {
+            "caller": "ci-runner",
+            "model": "claude-opus-4-5",
+            "requests": 1,
+            "tokens": 15,
+            "input": 10,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 5,
+            "refusals": 0,
+            "capped": 1
+          },
+          {
+            "caller": "ci-runner",
+            "model": "claude-sonnet-4-5",
+            "requests": 1,
+            "tokens": 0,
+            "input": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 1,
+            "capped": 0
+          }
+        ],
+        "models": [
+          {
+            "model": "claude-opus-4-5",
+            "requests": 2,
+            "tokens": 125615,
+            "input": 710,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 905,
+            "refusals": 0,
+            "capped": 1
+          },
+          {
+            "model": "claude-sonnet-4-5",
+            "requests": 1,
+            "tokens": 0,
+            "input": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 1,
+            "capped": 0
+          }
+        ],
+        "accounts": [
+          {
+            "account": "acct-a",
+            "requests": 2,
+            "tokens": 125615,
+            "input": 710,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 905,
+            "refusals": 0,
+            "capped": 1
+          },
+          {
+            "account": "acct-b",
+            "requests": 1,
+            "tokens": 0,
+            "input": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 1,
+            "capped": 0
+          }
+        ]
+      },
+      "7d": {
+        "window": "7d",
+        "available": true,
+        "source": "hourly",
+        "since": 1794315600000,
+        "until": 1794916801000,
+        "totals": {
+          "requests": 4,
+          "tokens": 125616,
+          "input": 711,
+          "cacheRead": 120000,
+          "cacheWrite": 4000,
+          "output": 905,
+          "refusals": 1,
+          "capped": 1
+        },
+        "callers": [
+          {
+            "caller": "laptop",
+            "requests": 1,
+            "tokens": 125600,
+            "input": 700,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 900,
+            "refusals": 0,
+            "capped": 0,
+            "share": 0.99987262769074
+          },
+          {
+            "caller": "ci-runner",
+            "requests": 2,
+            "tokens": 15,
+            "input": 10,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 5,
+            "refusals": 1,
+            "capped": 1,
+            "share": 0.00011941153993121896
+          },
+          {
+            "caller": "(unknown)",
+            "requests": 1,
+            "tokens": 1,
+            "input": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 0,
+            "capped": 0,
+            "share": 0.00000796076932874793
+          }
+        ],
+        "callerModels": [
+          {
+            "caller": "laptop",
+            "model": "claude-opus-4-5",
+            "requests": 1,
+            "tokens": 125600,
+            "input": 700,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 900,
+            "refusals": 0,
+            "capped": 0
+          },
+          {
+            "caller": "ci-runner",
+            "model": "claude-opus-4-5",
+            "requests": 1,
+            "tokens": 15,
+            "input": 10,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 5,
+            "refusals": 0,
+            "capped": 1
+          },
+          {
+            "caller": "ci-runner",
+            "model": "claude-sonnet-4-5",
+            "requests": 1,
+            "tokens": 0,
+            "input": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 1,
+            "capped": 0
+          },
+          {
+            "caller": "(unknown)",
+            "model": "(unknown)",
+            "requests": 1,
+            "tokens": 1,
+            "input": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 0,
+            "capped": 0
+          }
+        ],
+        "models": [
+          {
+            "model": "claude-opus-4-5",
+            "requests": 2,
+            "tokens": 125615,
+            "input": 710,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 905,
+            "refusals": 0,
+            "capped": 1
+          },
+          {
+            "model": "(unknown)",
+            "requests": 1,
+            "tokens": 1,
+            "input": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 0,
+            "capped": 0
+          },
+          {
+            "model": "claude-sonnet-4-5",
+            "requests": 1,
+            "tokens": 0,
+            "input": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 1,
+            "capped": 0
+          }
+        ],
+        "accounts": [
+          {
+            "account": "acct-a",
+            "requests": 3,
+            "tokens": 125616,
+            "input": 711,
+            "cacheRead": 120000,
+            "cacheWrite": 4000,
+            "output": 905,
+            "refusals": 0,
+            "capped": 1
+          },
+          {
+            "account": "acct-b",
+            "requests": 1,
+            "tokens": 0,
+            "input": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "output": 0,
+            "refusals": 1,
+            "capped": 0
+          }
+        ]
+      }
+    }
+  }
+}

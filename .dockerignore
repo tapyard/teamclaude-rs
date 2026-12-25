@@ -1,0 +1,10 @@
+# Only what the Dockerfile copies goes into the context. Everything else stays out, above all config files,
+# which hold account credentials.
+*
+!Cargo.toml
+!Cargo.lock
+!src
+!LICENSE
+!docker-entrypoint.sh
+# The binary for --build-arg BINARY=prebuilt.
+!target/*-unknown-linux-musl/release/teamclaude

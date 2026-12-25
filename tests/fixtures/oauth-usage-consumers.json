@@ -1,0 +1,369 @@
+{
+  "claudeCodeAllowlist": ["Fable", "Fable 5", "Fable 5.1"],
+  "cases": [
+    {
+      "name": "shared-only-account",
+      "summary": {
+        "accounts": [
+          {
+            "name": "max-20x",
+            "tier": { "weight": 20 },
+            "sessionWindow": true,
+            "weeklyWindow": true,
+            "buckets": {
+              "fiveHour": { "utilization": 0.25, "resetAt": 1793654400000, "source": "unified5h" },
+              "weeklyShared": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklySonnet": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklyFable": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" }
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": { "utilization": 0.25, "nextResetAt": 1793654400000 },
+          "weeklyShared": { "utilization": 0.4, "nextResetAt": 1793667600493 },
+          "weeklySonnet": { "utilization": 0.4, "nextResetAt": 1793667600493 },
+          "weeklyFable": { "utilization": 0.4, "nextResetAt": 1793667600493 }
+        }
+      },
+      "usage": {
+        "five_hour": { "utilization": 25, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 40, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "rateLimits": {
+        "five_hour": { "utilization": 25, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 40, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "t3Windows": [
+        { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 25, "resetsAt": "2026-11-02T21:20:00.000Z" },
+        { "id": "seven_day", "kind": "weekly", "label": "Weekly", "usedPercent": 40, "resetsAt": "2026-11-03T01:00:00.493Z" }
+      ]
+    },
+    {
+      "name": "own-fable-meter",
+      "summary": {
+        "accounts": [
+          {
+            "name": "max-20x",
+            "tier": { "weight": 20 },
+            "sessionWindow": true,
+            "weeklyWindow": true,
+            "buckets": {
+              "fiveHour": { "utilization": 0.25, "resetAt": 1793654400000, "source": "unified5h" },
+              "weeklyShared": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklySonnet": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklyFable": { "utilization": 0.8, "resetAt": 1793754000000, "source": "unified7dFable" }
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": { "utilization": 0.25, "nextResetAt": 1793654400000 },
+          "weeklyShared": { "utilization": 0.4, "nextResetAt": 1793667600493 },
+          "weeklySonnet": { "utilization": 0.4, "nextResetAt": 1793667600493 },
+          "weeklyFable": { "utilization": 0.8, "nextResetAt": 1793754000000 }
+        }
+      },
+      "usage": {
+        "five_hour": { "utilization": 25, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 40, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null,
+        "limits": [
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 80,
+            "resets_at": "2026-11-04T01:00:00.000Z",
+            "scope": { "model": { "display_name": "Fable" } }
+          }
+        ]
+      },
+      "rateLimits": {
+        "five_hour": { "utilization": 25, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 40, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null,
+        "model_scoped": [
+          { "display_name": "Fable", "utilization": 80, "resets_at": "2026-11-04T01:00:00.000Z" }
+        ],
+        "limits": [
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 80,
+            "resets_at": "2026-11-04T01:00:00.000Z",
+            "scope": { "model": { "display_name": "Fable" } }
+          }
+        ]
+      },
+      "t3Windows": [
+        { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 25, "resetsAt": "2026-11-02T21:20:00.000Z" },
+        { "id": "seven_day", "kind": "weekly", "label": "Weekly", "usedPercent": 40, "resetsAt": "2026-11-03T01:00:00.493Z" },
+        { "id": "seven_day_fable", "kind": "weekly", "label": "Weekly · Fable", "usedPercent": 80, "resetsAt": "2026-11-04T01:00:00.000Z" }
+      ]
+    },
+    {
+      "name": "mixed-pool-sonnet",
+      "summary": {
+        "accounts": [
+          {
+            "name": "a",
+            "tier": { "weight": 20 },
+            "sessionWindow": true,
+            "weeklyWindow": true,
+            "buckets": {
+              "fiveHour": { "utilization": 0.1, "resetAt": 1793654400000, "source": "unified5h" },
+              "weeklyShared": { "utilization": 0.6, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklySonnet": { "utilization": 0.9, "resetAt": 1793754000000, "source": "unified7dSonnet" },
+              "weeklyFable": { "utilization": 0.6, "resetAt": 1793667600493, "source": "unified7d" }
+            }
+          },
+          {
+            "name": "b",
+            "tier": { "weight": 5 },
+            "sessionWindow": true,
+            "weeklyWindow": true,
+            "buckets": {
+              "fiveHour": { "utilization": 0.8, "resetAt": 1793654400000, "source": "unified5h" },
+              "weeklyShared": { "utilization": 0.6, "resetAt": 1793581200000, "source": "unified7d" },
+              "weeklySonnet": { "utilization": 0.6, "resetAt": 1793581200000, "source": "unified7d" },
+              "weeklyFable": { "utilization": 0.6, "resetAt": 1793581200000, "source": "unified7d" }
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": { "utilization": 0.24, "nextResetAt": 1793654400000 },
+          "weeklyShared": { "utilization": 0.6, "nextResetAt": 1793581200000 },
+          "weeklySonnet": { "utilization": 0.84, "nextResetAt": 1793581200000 },
+          "weeklyFable": { "utilization": 0.6, "nextResetAt": 1793581200000 }
+        }
+      },
+      "usage": {
+        "five_hour": { "utilization": 24, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 60, "resets_at": "2026-11-02T01:00:00.000Z" },
+        "seven_day_sonnet": { "utilization": 84, "resets_at": "2026-11-02T01:00:00.000Z" },
+        "seven_day_opus": null,
+        "limits": [
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 84,
+            "resets_at": "2026-11-02T01:00:00.000Z",
+            "scope": { "model": { "display_name": "Sonnet" } }
+          }
+        ]
+      },
+      "rateLimits": {
+        "five_hour": { "utilization": 24, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 60, "resets_at": "2026-11-02T01:00:00.000Z" },
+        "seven_day_sonnet": { "utilization": 84, "resets_at": "2026-11-02T01:00:00.000Z" },
+        "seven_day_opus": null,
+        "limits": [
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 84,
+            "resets_at": "2026-11-02T01:00:00.000Z",
+            "scope": { "model": { "display_name": "Sonnet" } }
+          }
+        ]
+      },
+      "t3Windows": [
+        { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 24, "resetsAt": "2026-11-02T21:20:00.000Z" },
+        { "id": "seven_day", "kind": "weekly", "label": "Weekly", "usedPercent": 60, "resetsAt": "2026-11-02T01:00:00.000Z" }
+      ]
+    },
+    {
+      "name": "no-session-window",
+      "summary": {
+        "accounts": [
+          {
+            "name": "ultra",
+            "tier": { "weight": 20 },
+            "sessionWindow": false,
+            "weeklyWindow": true,
+            "buckets": {
+              "fiveHour": null,
+              "weeklyShared": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklySonnet": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklyFable": { "utilization": 0.4, "resetAt": 1793667600493, "source": "unified7d" }
+            }
+          },
+          {
+            "name": "codex",
+            "tier": { "weight": null },
+            "sessionWindow": false,
+            "weeklyWindow": null,
+            "buckets": {
+              "fiveHour": null,
+              "weeklyShared": null,
+              "weeklySonnet": null,
+              "weeklyFable": null
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": null,
+          "weeklyShared": { "utilization": 0.4, "nextResetAt": 1793667600493 },
+          "weeklySonnet": { "utilization": 0.4, "nextResetAt": 1793667600493 },
+          "weeklyFable": { "utilization": 0.4, "nextResetAt": 1793667600493 }
+        }
+      },
+      "usage": {
+        "five_hour": null,
+        "seven_day": { "utilization": 40, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "rateLimits": {
+        "five_hour": null,
+        "seven_day": { "utilization": 40, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "t3Windows": [
+        { "id": "seven_day", "kind": "weekly", "label": "Weekly", "usedPercent": 40, "resetsAt": "2026-11-03T01:00:00.493Z" }
+      ]
+    },
+    {
+      "name": "team-seat-no-weekly-window",
+      "summary": {
+        "accounts": [
+          {
+            "name": "team",
+            "tier": { "weight": 1 },
+            "sessionWindow": true,
+            "weeklyWindow": false,
+            "buckets": {
+              "fiveHour": { "utilization": 0.38, "resetAt": 1793654400000, "source": "unified5h" },
+              "weeklyShared": null,
+              "weeklySonnet": null,
+              "weeklyFable": null
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": { "utilization": 0.38, "nextResetAt": 1793654400000 },
+          "weeklyShared": null,
+          "weeklySonnet": null,
+          "weeklyFable": null
+        }
+      },
+      "usage": {
+        "five_hour": { "utilization": 38, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": null,
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "rateLimits": {
+        "five_hour": { "utilization": 38, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": null,
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "t3Windows": [
+        { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 38, "resetsAt": "2026-11-02T21:20:00.000Z" }
+      ]
+    },
+    {
+      "name": "unknown-windows",
+      "summary": {
+        "accounts": [
+          {
+            "name": "unread",
+            "tier": { "weight": 20 },
+            "sessionWindow": null,
+            "weeklyWindow": null,
+            "buckets": {
+              "fiveHour": null,
+              "weeklyShared": null,
+              "weeklySonnet": null,
+              "weeklyFable": null
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": null,
+          "weeklyShared": null,
+          "weeklySonnet": null,
+          "weeklyFable": null
+        }
+      },
+      "usage": {
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "rateLimits": {
+        "seven_day_sonnet": null,
+        "seven_day_opus": null
+      },
+      "t3Windows": []
+    },
+    {
+      "name": "family-tie-earliest-reset",
+      "summary": {
+        "accounts": [
+          {
+            "name": "max-20x",
+            "tier": { "weight": 20 },
+            "sessionWindow": true,
+            "weeklyWindow": true,
+            "buckets": {
+              "fiveHour": { "utilization": 0.25, "resetAt": 1793654400000, "source": "unified5h" },
+              "weeklyShared": { "utilization": 0.5, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklySonnet": { "utilization": 0.5, "resetAt": 1793667600493, "source": "unified7d" },
+              "weeklyFable": { "utilization": 0.5, "resetAt": 1793840400000, "source": "unified7dFable" }
+            }
+          }
+        ],
+        "aggregate": {
+          "fiveHour": { "utilization": 0.25, "nextResetAt": 1793654400000 },
+          "weeklyShared": { "utilization": 0.5, "nextResetAt": 1793667600493 },
+          "weeklySonnet": { "utilization": 0.5, "nextResetAt": 1793667600493 },
+          "weeklyFable": { "utilization": 0.5, "nextResetAt": 1793840400000 }
+        }
+      },
+      "usage": {
+        "five_hour": { "utilization": 25, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 50, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null,
+        "limits": [
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 50,
+            "resets_at": "2026-11-03T01:00:00.493Z",
+            "scope": { "model": { "display_name": "Fable" } }
+          }
+        ]
+      },
+      "rateLimits": {
+        "five_hour": { "utilization": 25, "resets_at": "2026-11-02T21:20:00.000Z" },
+        "seven_day": { "utilization": 50, "resets_at": "2026-11-03T01:00:00.493Z" },
+        "seven_day_sonnet": null,
+        "seven_day_opus": null,
+        "model_scoped": [
+          { "display_name": "Fable", "utilization": 50, "resets_at": "2026-11-03T01:00:00.493Z" }
+        ],
+        "limits": [
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 50,
+            "resets_at": "2026-11-03T01:00:00.493Z",
+            "scope": { "model": { "display_name": "Fable" } }
+          }
+        ]
+      },
+      "t3Windows": [
+        { "id": "five_hour", "kind": "session", "label": "Session", "usedPercent": 25, "resetsAt": "2026-11-02T21:20:00.000Z" },
+        { "id": "seven_day", "kind": "weekly", "label": "Weekly", "usedPercent": 50, "resetsAt": "2026-11-03T01:00:00.493Z" },
+        { "id": "seven_day_fable", "kind": "weekly", "label": "Weekly · Fable", "usedPercent": 50, "resetsAt": "2026-11-03T01:00:00.493Z" }
+      ]
+    }
+  ]
+}
