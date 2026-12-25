@@ -38,9 +38,16 @@ in_box() { # run a command where the compiler is (the container, or here if alre
 }
 
 settings=()
-fetch() { # <url> <file> <sha256>
-  [ -f "$2" ] || curl -sSfL -o "$2" "$1"
-  echo "$3  $2" | sha256sum -c --quiet
+fetch() { # <file> <sha256> <url>...   from the first place that has the file with this checksum
+  local file=$1 sha256=$2 url
+  shift 2
+  if [ -f "$file" ] && echo "$sha256  $file" | sha256sum -c --status; then return; fi
+  for url in "$@"; do
+    curl -sSfL --connect-timeout 15 --max-time 300 -o "$file.part" "$url" || continue
+    if echo "$sha256  $file.part" | sha256sum -c --quiet; then mv "$file.part" "$file"; return; fi
+  done
+  echo "cannot get $(basename "$file") from any of: $*" >&2
+  exit 1
 }
 
 rustc=$(in_box bash -lc '. "$HOME/.cargo/env" 2>/dev/null; cd "$1"; rustc --print sysroot; rustc --version | cut -d" " -f2' _ "$PWD" | tr -d '\r')
@@ -50,7 +57,11 @@ version=$(sed -n 2p <<<"$rustc")
 if [ "$arch" = "$host" ]; then
   if [ ! -x "$dir/bin/musl-gcc" ]; then
     tarball=$dl/musl-$musl_version.tar.gz
-    fetch "https://musl.libc.org/releases/musl-$musl_version.tar.gz" "$tarball" "$musl_sha256"
+    # musl's own site is one small server. The others keep the same file for their packages.
+    fetch "$tarball" "$musl_sha256" \
+      "https://musl.libc.org/releases/musl-$musl_version.tar.gz" \
+      "https://sources.buildroot.net/musl/musl-$musl_version.tar.gz" \
+      "https://deb.debian.org/debian/pool/main/m/musl/musl_$musl_version.orig.tar.gz"
     rm -rf "$dl/src" && mkdir "$dl/src" && tar xzf "$tarball" -C "$dl/src" --strip-components=1
     in_box bash -c 'cd "$1" && ./configure --prefix="$2" --syslibdir="$2/lib" --disable-shared >/dev/null && make -j4 >/dev/null && make install >/dev/null' _ "$dl/src" "$dir"
   fi
@@ -64,7 +75,7 @@ else
   zig=$dir/zig-$zig_version
   if [ ! -x "$zig/zig" ]; then
     tarball=$dl/zig-$zig_version.tar.xz
-    fetch "https://ziglang.org/download/$zig_version/zig-x86_64-linux-$zig_version.tar.xz" "$tarball" "$zig_sha256"
+    fetch "$tarball" "$zig_sha256" "https://ziglang.org/download/$zig_version/zig-x86_64-linux-$zig_version.tar.xz"
     rm -rf "$zig" && mkdir "$zig" && tar xJf "$tarball" -C "$zig" --strip-components=1
   fi
   # zig names its targets without a vendor, and cc-rs adds the name as rustc has it.
