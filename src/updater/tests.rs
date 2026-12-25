@@ -120,9 +120,15 @@ fn install_kind_knows_the_places_that_have_a_way_of_their_own() {
 
     let dir = TempDir::new();
     dir.write("target/CACHEDIR.TAG", "Signature: 8a47\n# This file is a cache directory tag created by cargo.\n");
-    for built in ["target/release/teamclaude", "target/x86_64-unknown-linux-musl/release/teamclaude"] {
+    for built in [
+        "target/release/teamclaude",
+        "target/x86_64-unknown-linux-musl/release/teamclaude",
+        "target/debug/build/teamclaude-rs/0123456789abcdef/out/teamclaude-0123456789abcdef",
+    ] {
         assert_eq!(kind_of(dir.join(built)), Kind::BuildTree, "{built}");
     }
+    dir.write("made-before/release/.fingerprint/x/y", "");
+    assert_eq!(kind_of(dir.join("made-before/release/deps/teamclaude-0123")), Kind::BuildTree);
     dir.write("backup/CACHEDIR.TAG", "Signature: 8a47\n# made by something else\n");
     assert_eq!(kind_of(dir.join("backup/bin/teamclaude")), Kind::File);
     // This test itself is such a copy.

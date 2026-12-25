@@ -107,14 +107,13 @@ pub fn install_kind(program: &Path, around: &Surroundings) -> Kind {
     if dir.parent().is_some_and(|root| is_checkout(root, around.home.as_deref())) {
         return Kind::Checkout;
     }
-    // `target/release/` or `target/<triple>/release/`. cargo marks its target directory for backup programs, unless the
-    // directory was there before; its records are in the profile's directory, one above the tests and examples.
-    let is_target = |dir: &Path| {
-        std::fs::read_to_string(dir.join("CACHEDIR.TAG")).is_ok_and(|tag| tag.contains("created by cargo"))
+    // cargo marks its target directory for backup programs, unless the directory was there before; its records are in the
+    // directory of the profile. How deep below them a program lies depends on what it is and on the version of cargo.
+    let of_cargo = |dir: &Path| {
+        dir.join(".fingerprint").is_dir()
+            || std::fs::read_to_string(dir.join("CACHEDIR.TAG")).is_ok_and(|tag| tag.contains("created by cargo"))
     };
-    if dir.ancestors().take(2).any(|dir| dir.join(".fingerprint").is_dir())
-        || dir.ancestors().skip(1).take(2).any(is_target)
-    {
+    if dir.ancestors().any(of_cargo) {
         return Kind::BuildTree;
     }
     cargo_install(program, around).unwrap_or(Kind::File)
